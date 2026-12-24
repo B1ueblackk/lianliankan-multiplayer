@@ -1,0 +1,42 @@
+.gitignore
+  h_d709a9be505b14 1-3
+README.md
+  h_d709a9be505b14 1-85
+package.json
+  h_d709a9be505b14 1-13
+public/css/style.css
+  h_d709a9be505b14 1-1586
+public/index.html
+  h_d709a9be505b14 1-293
+public/js/app.js
+  h_d709a9be505b14 1-1124
+public/js/boardRenderer.js
+  h_d709a9be505b14 1-415
+public/js/sound.js
+  h_d709a9be505b14 1-112
+public/js/themes.js
+  h_d709a9be505b14 1-95
+server/gameEngine.js
+  h_d709a9be505b14 1-297
+server/index.js
+  h_d709a9be505b14 1-168
+server/roomManager.js
+  h_d709a9be505b14 1-1137
+server/ws.js
+  h_d709a9be505b14 1-318
+test/gameEngine.test.js
+  h_d709a9be505b14 1-255
+test/multiplayer.test.js
+  h_d709a9be505b14 1-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "fd8f94627fbd07c38cd3827e49211055545f2d20",
+  "prompts": {},
+  "humans": {
+    "h_d709a9be505b14": {
+      "author": "B1ueblackk <191250195@smail.nju.edu.cn>"
+    }
+  }
+}

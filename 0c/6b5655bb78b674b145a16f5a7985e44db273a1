@@ -1,0 +1,16 @@
+public/index.html
+  h_d709a9be505b14 8,177,425
+public/js/app.js
+  h_d709a9be505b14 1-5,506,813,880
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "0c6b5655bb78b674b145a16f5a7985e44db273a1",
+  "prompts": {},
+  "humans": {
+    "h_d709a9be505b14": {
+      "author": "B1ueblackk <191250195@smail.nju.edu.cn>"
+    }
+  }
+}

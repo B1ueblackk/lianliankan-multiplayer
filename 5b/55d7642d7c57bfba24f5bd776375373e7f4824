@@ -1,0 +1,20 @@
+public/css/style.css
+  h_d709a9be505b14 933,935-937,942,1013,1567-1636,1640-1648,1652,1655-1658,1661-1663
+public/index.html
+  h_d709a9be505b14 8,291
+public/js/app.js
+  h_d709a9be505b14 1
+public/js/boardRenderer.js
+  h_d709a9be505b14 6-7,20-24,33,43-79,98-102,108-109,112-114,120-122,125-127,136-138,376,436-437,439-440
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "5b55d7642d7c57bfba24f5bd776375373e7f4824",
+  "prompts": {},
+  "humans": {
+    "h_d709a9be505b14": {
+      "author": "B1ueblackk <191250195@smail.nju.edu.cn>"
+    }
+  }
+}

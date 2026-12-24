@@ -1,0 +1,140 @@
+public/assets/cards/animals/01.svg
+  h_d709a9be505b14 1-31
+public/assets/cards/animals/02.svg
+  h_d709a9be505b14 1-34
+public/assets/cards/animals/03.svg
+  h_d709a9be505b14 1-33
+public/assets/cards/animals/04.svg
+  h_d709a9be505b14 1-31
+public/assets/cards/animals/05.svg
+  h_d709a9be505b14 1-30
+public/assets/cards/animals/06.svg
+  h_d709a9be505b14 1-32
+public/assets/cards/animals/07.svg
+  h_d709a9be505b14 1-35
+public/assets/cards/animals/08.svg
+  h_d709a9be505b14 1-30
+public/assets/cards/animals/09.svg
+  h_d709a9be505b14 1-30
+public/assets/cards/animals/10.svg
+  h_d709a9be505b14 1-30
+public/assets/cards/animals/11.svg
+  h_d709a9be505b14 1-31
+public/assets/cards/animals/12.svg
+  h_d709a9be505b14 1-25
+public/assets/cards/animals/13.svg
+  h_d709a9be505b14 1-25
+public/assets/cards/animals/14.svg
+  h_d709a9be505b14 1-31
+public/assets/cards/animals/15.svg
+  h_d709a9be505b14 1-28
+public/assets/cards/animals/16.svg
+  h_d709a9be505b14 1-36
+public/assets/cards/foods/01.svg
+  h_d709a9be505b14 1-23
+public/assets/cards/foods/02.svg
+  h_d709a9be505b14 1-27
+public/assets/cards/foods/03.svg
+  h_d709a9be505b14 1-19
+public/assets/cards/foods/04.svg
+  h_d709a9be505b14 1-22
+public/assets/cards/foods/05.svg
+  h_d709a9be505b14 1-26
+public/assets/cards/foods/06.svg
+  h_d709a9be505b14 1-28
+public/assets/cards/foods/07.svg
+  h_d709a9be505b14 1-22
+public/assets/cards/foods/08.svg
+  h_d709a9be505b14 1-23
+public/assets/cards/foods/09.svg
+  h_d709a9be505b14 1-21
+public/assets/cards/foods/10.svg
+  h_d709a9be505b14 1-22
+public/assets/cards/foods/11.svg
+  h_d709a9be505b14 1-20
+public/assets/cards/foods/12.svg
+  h_d709a9be505b14 1-18
+public/assets/cards/foods/13.svg
+  h_d709a9be505b14 1-23
+public/assets/cards/foods/14.svg
+  h_d709a9be505b14 1-19
+public/assets/cards/foods/15.svg
+  h_d709a9be505b14 1-19
+public/assets/cards/foods/16.svg
+  h_d709a9be505b14 1-21
+public/assets/cards/roles/01.svg
+  h_d709a9be505b14 1-22
+public/assets/cards/roles/02.svg
+  h_d709a9be505b14 1-31
+public/assets/cards/roles/03.svg
+  h_d709a9be505b14 1-32
+public/assets/cards/roles/04.svg
+  h_d709a9be505b14 1-31
+public/assets/cards/roles/05.svg
+  h_d709a9be505b14 1-33
+public/assets/cards/roles/06.svg
+  h_d709a9be505b14 1-32
+public/assets/cards/roles/07.svg
+  h_d709a9be505b14 1-32
+public/assets/cards/roles/08.svg
+  h_d709a9be505b14 1-36
+public/assets/cards/roles/09.svg
+  h_d709a9be505b14 1-34
+public/assets/cards/roles/10.svg
+  h_d709a9be505b14 1-33
+public/assets/cards/roles/11.svg
+  h_d709a9be505b14 1-32
+public/assets/cards/roles/12.svg
+  h_d709a9be505b14 1-33
+public/assets/cards/roles/13.svg
+  h_d709a9be505b14 1-33
+public/assets/cards/roles/14.svg
+  h_d709a9be505b14 1-25
+public/assets/cards/roles/15.svg
+  h_d709a9be505b14 1-32
+public/assets/cards/roles/16.svg
+  h_d709a9be505b14 1-24
+public/assets/covers/halligalli.svg
+  h_d709a9be505b14 1-45
+public/assets/covers/lianliankan.svg
+  h_d709a9be505b14 1-46
+public/assets/covers/stuckonme.svg
+  h_d709a9be505b14 1-46
+public/css/style.css
+  h_d709a9be505b14 1666-2752
+public/index.html
+  h_d709a9be505b14 6-8,13,15-20,22-23,35,46,48-61,63-65,67-77,79-80,82-94,96-109,118,162-169,172-197,201-221,225-249,264,332-338,351,366
+public/js/app.js
+  h_d709a9be505b14 1-4,42,50-51,58,66-70,105,141,147-149,156-178,181-206,233,268,272,303,322,329-330,332,338-362,365,368,370,379,392,396,402-403,416,422,430,458-459,518,549-588,590,617,671,676,685,691,700,708,720,726-727,735,737,777,779-790,800-810,814-825,832,838,853,861,917,923-925,934-940,942-947,952-1002,1023,1029,1042,1070-1071,1089-1104,1139-1140,1150-1161,1169-1174,1190-1193,1210,1214
+public/js/games/halliGalliUI.js
+  h_d709a9be505b14 1-263
+public/js/games/stuckOnMeUI.js
+  h_d709a9be505b14 1-577
+public/js/sound.js
+  h_d709a9be505b14 112-143
+scripts/generateAssets.mjs
+  h_d709a9be505b14 1-725
+server/games/halliGalli.js
+  h_d709a9be505b14 1-534
+server/games/stuckOnMe.js
+  h_d709a9be505b14 1-556
+server/roomManager.js
+  h_d709a9be505b14 12-13,26-31,33,37-39,50-64,118-119,129-174,176,179,204,210,213-216,220-227,295-312,316-319,324-326,365,378-381,411-412,417,420,423-424,434-435,498-499,544-545,551,553-565,567,569-580,606-613,615-622,624-629,631-663,675,692,694-698,700-703,710-725,740,797,833,839,841,847,855,857,905,966,988,1006,1013,1052-1053,1067-1068,1157,1170-1213,1240,1252,1267
+test/halliGalli.test.js
+  h_d709a9be505b14 1-182
+test/multiplayer.test.js
+  h_d709a9be505b14 84-92,301-414
+test/stuckOnMe.test.js
+  h_d709a9be505b14 1-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "7adc291cd50cc80b151b9dcf7f00dbe8f33292cc",
+  "prompts": {},
+  "humans": {
+    "h_d709a9be505b14": {
+      "author": "B1ueblackk <191250195@smail.nju.edu.cn>"
+    }
+  }
+}

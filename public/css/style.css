@@ -930,14 +930,16 @@ input {
 }
 
 .board-stage {
+  --stage-max-h: calc(100dvh - 118px);
   position: relative;
-  width: 100%;
-  max-width: min(100%, 900px);
-  max-height: calc(100vh - 140px);
+  width: min(100%, 960px, calc(var(--stage-max-h) * var(--board-aspect, 1.45)));
+  max-width: 100%;
+  max-height: none;
   margin: 0 auto;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+  container-type: inline-size;
   background:
     linear-gradient(180deg, rgba(247, 236, 222, 0.7), rgba(243, 229, 211, 0.7));
   border-radius: 16px;
@@ -1008,7 +1010,7 @@ input {
 }
 
 .tile-icon {
-  font-size: clamp(16px, min(4.1vw, 5.2vh), 38px);
+  font-size: clamp(14px, calc(62cqi / var(--vis-cols, 12)), 42px);
   line-height: 1;
   pointer-events: none;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08));
@@ -1562,25 +1564,102 @@ input {
   }
 
   .view-game {
-    padding: 6px;
-  }
-
-  .board-wrapper {
-    padding: 6px;
-    border-radius: 16px;
-    min-height: 220px;
-  }
-
-  .tile-slot {
-    padding: 2.5%;
-  }
-
-  .hud-left {
-    width: 100%;
-    justify-content: space-between;
+    padding: 4px 4px 8px;
+    gap: 6px;
+    min-height: 100dvh;
   }
 
   .game-hud {
-    padding: 8px 10px;
+    padding: 6px 8px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .hud-left,
+  .hud-center,
+  .hud-right {
+    gap: 5px;
+  }
+
+  .hud-left {
+    width: auto;
+  }
+
+  .room-mini {
+    display: none;
+  }
+
+  .mode-badge {
+    font-size: 12px;
+    padding: 3px 8px;
+  }
+
+  .hud-pill {
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+
+  .hud-timer {
+    min-width: 58px;
+  }
+
+  .game-hud .btn-sm {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .arena-layout {
+    gap: 6px;
+  }
+
+  .scoreboard-panel {
+    padding: 6px 8px;
+    border-radius: 12px;
+  }
+
+  .scoreboard-panel .panel-head {
+    display: none;
+  }
+
+  .scoreboard-list {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sb-row {
+    flex: 0 0 auto;
+    min-width: 112px;
+    padding: 5px 8px 5px 10px;
+    gap: 2px;
+  }
+
+  .board-wrapper {
+    padding: 4px;
+    border-radius: 12px;
+    min-height: 0;
+  }
+
+  .board-stage {
+    --stage-max-h: calc(100dvh - 138px);
+    border-radius: 12px;
+    border-width: 1.5px;
+  }
+
+  .tile-slot {
+    padding: 2%;
+  }
+
+  .tile {
+    border-width: 1.5px;
+    border-radius: 7px;
+    box-shadow: 0 2px 0 rgba(70, 50, 30, 0.14);
+  }
+
+  .score-pop {
+    font-size: 11px;
+    padding: 2px 7px;
   }
 }

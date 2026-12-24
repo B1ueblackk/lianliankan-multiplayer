@@ -1,4 +1,4 @@
-import { BoardRenderer } from './boardRenderer.js';
+import { BoardRenderer } from './boardRenderer.js?v=2';
 import { SoundFX } from './sound.js';
 
 const REACTIONS = [

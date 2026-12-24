@@ -1,21 +1,10 @@
 import { getTileDef } from './themes.js';
 
-const OUTER_MARGIN = 45;
 const CELL_SIZE = 100;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function gridCoordToSvg(r, c, rows, cols) {
-  let x;
-  if (c === 0) x = OUTER_MARGIN * 0.45;
-  else if (c === cols + 1) x = OUTER_MARGIN + cols * CELL_SIZE + OUTER_MARGIN * 0.55;
-  else x = OUTER_MARGIN + (c - 0.5) * CELL_SIZE;
-
-  let y;
-  if (r === 0) y = OUTER_MARGIN * 0.45;
-  else if (r === rows + 1) y = OUTER_MARGIN + rows * CELL_SIZE + OUTER_MARGIN * 0.55;
-  else y = OUTER_MARGIN + (r - 0.5) * CELL_SIZE;
-
-  return { x, y };
+function shouldTranspose(rows, cols) {
+  return window.innerWidth <= 768 && window.innerHeight > window.innerWidth && cols > rows;
 }
 
 export class BoardRenderer {
@@ -28,6 +17,11 @@ export class BoardRenderer {
 
     this.rows = 0;
     this.cols = 0;
+    this.visRows = 0;
+    this.visCols = 0;
+    this.transposed = false;
+    this.isCompact = false;
+    this.outerMargin = 45;
     this.theme = 'fruits';
     this.board = null;
     this.tileEls = new Map();
@@ -36,6 +30,7 @@ export class BoardRenderer {
     this.hintTimer = null;
     this.remoteSelections = new Map(); // playerId -> { r, c, color, nickname }
     this.cellRefs = new Map(); // `${r},${c}` -> button
+    this._resizeTimer = null;
 
     this.gridEl.addEventListener('click', (e) => {
       const btn = e.target.closest('.tile');
@@ -45,6 +40,43 @@ export class BoardRenderer {
       if (btn.classList.contains('tile-empty') || btn.classList.contains('tile-popping')) return;
       this.onTileClick?.(r, c);
     });
+
+    window.addEventListener('resize', () => {
+      clearTimeout(this._resizeTimer);
+      this._resizeTimer = setTimeout(() => {
+        if (!this.board) return;
+        const nextTranspose = shouldTranspose(this.rows, this.cols);
+        const nextCompact = window.innerWidth <= 640;
+        if (nextTranspose !== this.transposed || nextCompact !== this.isCompact) {
+          const prevSelected = this.selected ? { ...this.selected } : null;
+          const prevRemote = new Map(this.remoteSelections);
+          this.render(this.board, this.rows, this.cols, this.theme);
+          if (prevSelected) this.setSelected(prevSelected);
+          if (prevRemote.size > 0) {
+            this.remoteSelections = prevRemote;
+            this._refreshRemoteStyles();
+          }
+        }
+      }, 120);
+    });
+  }
+
+  _gridCoordToSvg(r, c) {
+    const vr = this.transposed ? c : r;
+    const vc = this.transposed ? r : c;
+    const m = this.outerMargin;
+
+    let x;
+    if (vc === 0) x = m * 0.45;
+    else if (vc === this.visCols + 1) x = m + this.visCols * CELL_SIZE + m * 0.55;
+    else x = m + (vc - 0.5) * CELL_SIZE;
+
+    let y;
+    if (vr === 0) y = m * 0.45;
+    else if (vr === this.visRows + 1) y = m + this.visRows * CELL_SIZE + m * 0.55;
+    else y = m + (vr - 0.5) * CELL_SIZE;
+
+    return { x, y };
   }
 
   _key(r, c) {
@@ -63,29 +95,36 @@ export class BoardRenderer {
     this.rows = rows;
     this.cols = cols;
     this.theme = theme;
+    this.transposed = shouldTranspose(rows, cols);
+    this.isCompact = window.innerWidth <= 640;
+    this.outerMargin = this.isCompact ? 28 : 45;
+    this.visRows = this.transposed ? cols : rows;
+    this.visCols = this.transposed ? rows : cols;
     this.selected = null;
     this.clearHint();
     this.remoteSelections.clear();
     this.cellRefs.clear();
 
-    const vbWidth = cols * CELL_SIZE + OUTER_MARGIN * 2;
-    const vbHeight = rows * CELL_SIZE + OUTER_MARGIN * 2;
+    const vbWidth = this.visCols * CELL_SIZE + this.outerMargin * 2;
+    const vbHeight = this.visRows * CELL_SIZE + this.outerMargin * 2;
 
     this.stageEl.style.aspectRatio = `${vbWidth} / ${vbHeight}`;
-    this.stageEl.style.setProperty('--board-cols', String(cols));
-    this.stageEl.style.setProperty('--board-rows', String(rows));
+    this.stageEl.style.setProperty('--board-aspect', String(vbWidth / vbHeight));
+    this.stageEl.style.setProperty('--vis-cols', String(this.visCols));
+    this.stageEl.style.setProperty('--vis-rows', String(this.visRows));
 
     this.svgEl.setAttribute('viewBox', `0 0 ${vbWidth} ${vbHeight}`);
     this.svgEl.innerHTML = '';
     this.fxEl.innerHTML = '';
 
-    this.gridEl.style.gridTemplateColumns = `0.45fr repeat(${cols}, 1fr) 0.45fr`;
-    this.gridEl.style.gridTemplateRows = `0.45fr repeat(${rows}, 1fr) 0.45fr`;
+    const mFr = (this.outerMargin / CELL_SIZE).toFixed(2);
+    this.gridEl.style.gridTemplateColumns = `${mFr}fr repeat(${this.visCols}, 1fr) ${mFr}fr`;
+    this.gridEl.style.gridTemplateRows = `${mFr}fr repeat(${this.visRows}, 1fr) ${mFr}fr`;
 
     const frag = document.createDocumentFragment();
-    for (let r = 0; r <= rows + 1; r++) {
-      for (let c = 0; c <= cols + 1; c++) {
-        const isBorder = r === 0 || r === rows + 1 || c === 0 || c === cols + 1;
+    for (let vr = 0; vr <= this.visRows + 1; vr++) {
+      for (let vc = 0; vc <= this.visCols + 1; vc++) {
+        const isBorder = vr === 0 || vr === this.visRows + 1 || vc === 0 || vc === this.visCols + 1;
         if (isBorder) {
           const pad = document.createElement('div');
           pad.className = 'board-pad';
@@ -93,6 +132,9 @@ export class BoardRenderer {
           frag.appendChild(pad);
           continue;
         }
+
+        const r = this.transposed ? vc : vr;
+        const c = this.transposed ? vr : vc;
 
         const slot = document.createElement('div');
         slot.className = 'tile-slot';
@@ -331,7 +373,7 @@ export class BoardRenderer {
   }
 
   _drawPath(path, color, { dashed = false, durationMs = 480 } = {}) {
-    const pts = path.map((p) => gridCoordToSvg(p.r, p.c, this.rows, this.cols));
+    const pts = path.map((p) => this._gridCoordToSvg(p.r, p.c));
     const pointsAttr = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
     const group = document.createElementNS(SVG_NS, 'g');
@@ -391,11 +433,11 @@ export class BoardRenderer {
   }
 
   _spawnScorePopup(path, color, scoreDelta, combo, nickname, isSelf) {
-    const vbWidth = this.cols * CELL_SIZE + OUTER_MARGIN * 2;
-    const vbHeight = this.rows * CELL_SIZE + OUTER_MARGIN * 2;
+    const vbWidth = this.visCols * CELL_SIZE + this.outerMargin * 2;
+    const vbHeight = this.visRows * CELL_SIZE + this.outerMargin * 2;
     const midIdx = Math.floor(path.length / 2);
-    const a = gridCoordToSvg(path[midIdx - 1].r, path[midIdx - 1].c, this.rows, this.cols);
-    const b = gridCoordToSvg(path[midIdx].r, path[midIdx].c, this.rows, this.cols);
+    const a = this._gridCoordToSvg(path[midIdx - 1].r, path[midIdx - 1].c);
+    const b = this._gridCoordToSvg(path[midIdx].r, path[midIdx].c);
     const xPct = (((a.x + b.x) / 2) / vbWidth) * 100;
     const yPct = (((a.y + b.y) / 2) / vbHeight) * 100;
 

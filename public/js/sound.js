@@ -109,4 +109,36 @@ export class SoundFX {
   reaction() {
     this._tone(660, { duration: 0.06, type: 'sine', gain: 0.04, endFreq: 880 });
   }
+
+  cardFlip() {
+    this._tone(340, { duration: 0.055, type: 'triangle', gain: 0.07, endFreq: 520 });
+  }
+
+  bellWin() {
+    this._tone(1046.5, { duration: 0.28, type: 'sine', gain: 0.14 });
+    this._tone(1568, { duration: 0.36, type: 'triangle', gain: 0.09, delay: 0.03 });
+    this._tone(2093, { duration: 0.42, type: 'sine', gain: 0.06, delay: 0.06 });
+  }
+
+  bellWrong() {
+    this._tone(220, { duration: 0.14, type: 'sawtooth', gain: 0.06, endFreq: 140 });
+    this._tone(150, { duration: 0.22, type: 'sawtooth', gain: 0.05, delay: 0.1, endFreq: 100 });
+  }
+
+  turnNotify() {
+    this._tone(587.33, { duration: 0.08, type: 'sine', gain: 0.06 });
+    this._tone(783.99, { duration: 0.12, type: 'sine', gain: 0.06, delay: 0.08 });
+  }
+
+  guessRight() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, i) => {
+      this._tone(f, { duration: i === 4 ? 0.35 : 0.1, type: 'triangle', gain: 0.09, delay: i * 0.07 });
+    });
+  }
+
+  guessWrong() {
+    this._tone(330, { duration: 0.12, type: 'triangle', gain: 0.07, endFreq: 260 });
+    this._tone(240, { duration: 0.22, type: 'sawtooth', gain: 0.045, delay: 0.11, endFreq: 180 });
+  }
 }

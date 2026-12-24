@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#22A86B"/>
+      <stop offset="100%" stop-color="#116944"/>
+    </radialGradient>
+    <radialGradient id="gold" cx="40%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FFF5A8"/>
+      <stop offset="45%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#felt)"/>
+  <ellipse cx="320" cy="186" rx="250" ry="132" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.16" stroke-dasharray="14 10"/>
+  <!-- Fanned fruit cards -->
+  <g transform="rotate(-18 158 188)">
+    <rect x="98" y="108" width="112" height="156" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="4"/>
+    <text x="154" y="160" font-size="36" text-anchor="middle">🍓</text>
+    <text x="134" y="214" font-size="34" text-anchor="middle">🍓</text>
+    <text x="174" y="214" font-size="34" text-anchor="middle">🍓</text>
+  </g>
+  <g transform="rotate(18 482 188)">
+    <rect x="426" y="108" width="112" height="156" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="4"/>
+    <text x="482" y="164" font-size="40" text-anchor="middle">🍌</text>
+    <text x="482" y="220" font-size="40" text-anchor="middle">🍌</text>
+  </g>
+  <!-- Energy rays -->
+  <g stroke="#FDE047" stroke-width="6" stroke-linecap="round" opacity="0.8">
+    <line x1="320" y1="68" x2="320" y2="34"/>
+    <line x1="252" y1="86" x2="228" y2="58"/>
+    <line x1="388" y1="86" x2="412" y2="58"/>
+  </g>
+  <!-- Bell base -->
+  <ellipse cx="320" cy="248" rx="98" ry="22" fill="#0A3A25" opacity="0.5"/>
+  <rect x="234" y="218" width="172" height="28" rx="14" fill="#1E293B" stroke="#0F172A" stroke-width="4"/>
+  <!-- Bell dome -->
+  <path d="M242 222 A78 78 0 0 1 398 222 Z" fill="url(#gold)" stroke="#92400E" stroke-width="5"/>
+  <ellipse cx="292" cy="176" rx="18" ry="10" transform="rotate(-32 292 176)" fill="#FFFFFF" opacity="0.72"/>
+  <rect x="304" y="122" width="32" height="20" rx="8" fill="#1E293B"/>
+  <circle cx="320" cy="116" r="14" fill="#EF4444" stroke="#7F1D1D" stroke-width="3"/>
+  
+  <path d="M 216 120 L 219.92 130.08 L 230 134 L 219.92 137.92 L 216 148 L 212.08 137.92 L 202 134 L 212.08 130.08 Z" fill="#FFFFFF"/>
+  
+  <path d="M 424 116 L 428.48 127.52 L 440 132 L 428.48 136.48 L 424 148 L 419.52 136.48 L 408 132 L 419.52 127.52 Z" fill="#FDE047"/>
+</svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#F7ECFF"/>
+      <stop offset="100%" stop-color="#E2C9FF"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="34" fill="url(#g)"/>
+  <circle cx="44" cy="48" r="10" fill="#FFFFFF" opacity="0.45"/>
+  <circle cx="212" cy="56" r="7" fill="#FFFFFF" opacity="0.4"/>
+  <circle cx="204" cy="212" r="12" fill="#FFFFFF" opacity="0.35"/>
+  <ellipse cx="128" cy="214" rx="58" ry="12" fill="#000000" opacity="0.08"/>
+  
+    <polygon points="128,28 112,86 144,86" fill="#FDE047" stroke="#A16207" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M84 96 Q102 68 136 82 Q168 68 182 104 Q158 98 138 106 Q116 94 84 96 Z" fill="#F472B6"/>
+    <path d="M74 106 Q92 84 114 96 Z" fill="#38BDF8"/>
+    <path d="M168 104 Q194 116 190 156 Q172 134 168 104 Z" fill="#A855F7"/>
+    <polygon points="88,108 76,66 112,92" fill="#FFFFFF" stroke="#6B21A8" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="168,108 180,66 144,92" fill="#FFFFFF" stroke="#6B21A8" stroke-width="4" stroke-linejoin="round"/>
+    <ellipse cx="128" cy="148" rx="64" ry="54" fill="#FFFFFF" stroke="#6B21A8" stroke-width="4"/>
+    
+  <circle cx="102" cy="140" r="8" fill="#2B2422"/>
+  <circle cx="99" cy="137" r="2.8" fill="#FFFFFF"/>
+  <circle cx="154" cy="140" r="8" fill="#2B2422"/>
+  <circle cx="151" cy="137" r="2.8" fill="#FFFFFF"/>
+    
+  <ellipse cx="84" cy="158" rx="12" ry="7.800000000000001" fill="#FF9EB5" opacity="0.58"/>
+  <ellipse cx="172" cy="158" rx="12" ry="7.800000000000001" fill="#FF9EB5" opacity="0.58"/>
+    
+  <path d="M 116 162 Q 128 175 140 162" fill="none" stroke="#2B2422" stroke-width="4.5" stroke-linecap="round"/>
+    
+  <path d="M 60 58 L 62.8 65.2 L 70 68 L 62.8 70.8 L 60 78 L 57.2 70.8 L 50 68 L 57.2 65.2 Z" fill="#FDE047"/>
+    
+  <path d="M 200 65 L 202.52 71.48 L 209 74 L 202.52 76.52 L 200 83 L 197.48 76.52 L 191 74 L 197.48 71.48 Z" fill="#F472B6"/>
+  
+</svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EEF2FF"/>
+      <stop offset="100%" stop-color="#FFEAD5"/>
+    </linearGradient>
+    <linearGradient id="table" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C98A55"/>
+      <stop offset="100%" stop-color="#9A5B2C"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#wall)"/>
+  <!-- Wooden round card table -->
+  <ellipse cx="320" cy="272" rx="250" ry="74" fill="url(#table)" stroke="#6B3E1D" stroke-width="6"/>
+  <ellipse cx="320" cy="264" rx="212" ry="56" fill="#2A7B5F" opacity="0.92"/>
+  <!-- Small scattered cards on table -->
+  <rect x="242" y="246" width="36" height="44" rx="6" transform="rotate(-12 260 268)" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="298" y="244" width="36" height="44" rx="6" transform="rotate(6 316 266)" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="358" y="248" width="36" height="44" rx="6" transform="rotate(-6 376 270)" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+
+  <!-- Seat 1 (Left - Fox + Panda card) -->
+  <g transform="translate(152, 166)">
+    <rect x="-34" y="-114" width="68" height="72" rx="12" fill="#FFFFFF" stroke="#FF5A5F" stroke-width="4"/>
+    <text x="0" y="-66" font-size="34" text-anchor="middle">🐼</text>
+    <circle cx="0" cy="6" r="42" fill="#FFFFFF" stroke="#FF5A5F" stroke-width="4"/>
+    <text x="0" y="22" font-size="44" text-anchor="middle">🦊</text>
+  </g>
+  <!-- Seat 2 (Center - Panda + Question card) -->
+  <g transform="translate(320, 146)">
+    <rect x="-38" y="-122" width="76" height="80" rx="14" fill="#FFF7CC" stroke="#F59E0B" stroke-width="4"/>
+    <text x="0" y="-68" font-size="42" font-weight="900" fill="#D97706" text-anchor="middle">?</text>
+    <circle cx="0" cy="8" r="46" fill="#FFFFFF" stroke="#2D8CFF" stroke-width="4"/>
+    <text x="0" y="24" font-size="48" text-anchor="middle">🐼</text>
+  </g>
+  <!-- Seat 3 (Right - Frog + Pizza card) -->
+  <g transform="translate(488, 166)">
+    <rect x="-34" y="-114" width="68" height="72" rx="12" fill="#FFFFFF" stroke="#10B981" stroke-width="4"/>
+    <text x="0" y="-66" font-size="34" text-anchor="middle">🍕</text>
+    <circle cx="0" cy="6" r="42" fill="#FFFFFF" stroke="#10B981" stroke-width="4"/>
+    <text x="0" y="22" font-size="44" text-anchor="middle">🐸</text>
+  </g>
+  
+  <path d="M 232 50 L 235.36 58.64 L 244 62 L 235.36 65.36 L 232 74 L 228.64 65.36 L 220 62 L 228.64 58.64 Z" fill="#F59E0B"/>
+  
+  <path d="M 410 42 L 413.92 52.08 L 424 56 L 413.92 59.92 L 410 70 L 406.08 59.92 L 396 56 L 406.08 52.08 Z" fill="#FF5A5F"/>
+</svg>

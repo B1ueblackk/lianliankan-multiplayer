@@ -81,7 +81,15 @@ test('HTTP server serves static assets, health endpoint, and blocks path travers
     assert.equal(htmlRes.status, 200);
     assert.match(htmlRes.headers.get('content-type') || '', /text\/html/);
     const html = await htmlRes.text();
-    assert.match(html, /联机连连看/);
+    assert.match(html, /聚会游乐场/);
+
+    const coverRes = await fetch(`${baseUrl}/assets/covers/stuckonme.svg`);
+    assert.equal(coverRes.status, 200);
+    assert.match(coverRes.headers.get('content-type') || '', /image\/svg\+xml/);
+
+    const cardRes = await fetch(`${baseUrl}/assets/cards/animals/01.svg`);
+    assert.equal(cardRes.status, 200);
+    assert.match(cardRes.headers.get('content-type') || '', /image\/svg\+xml/);
 
     const cssRes = await fetch(`${baseUrl}/css/style.css`);
     assert.equal(cssRes.status, 200);
@@ -287,6 +295,120 @@ test('reconnect restores session and host migration works on leave', async () =>
     c1.close();
     c2.close();
     c1Reconnected?.close();
+    await app.close();
+  }
+});
+
+test('Halli Galli room enforces min 2 players, deals to 6 players, and resolves flips', async () => {
+  const { app, wsUrl } = await startTestServer();
+  const clients = [];
+  try {
+    for (let i = 0; i < 6; i++) {
+      const c = createWsHelper(wsUrl);
+      await c.ready;
+      clients.push(c);
+    }
+
+    clients[0].send({ type: 'create_room', gameType: 'halligalli', nickname: '铃王' });
+    const w0 = await clients[0].waitFor((m) => m.type === 'welcome');
+    assert.equal(w0.room.gameType, 'halligalli');
+    const code = w0.room.code;
+
+    // Starting alone must fail with NOT_ENOUGH_PLAYERS
+    clients[0].send({ type: 'start_game' });
+    const tooFew = await clients[0].waitFor((m) => m.type === 'error');
+    assert.equal(tooFew.code, 'NOT_ENOUGH_PLAYERS');
+
+    for (let i = 1; i < 6; i++) {
+      clients[i].send({ type: 'join_room', roomCode: code, nickname: `玩家${i}` });
+      await clients[i].waitFor((m) => m.type === 'welcome');
+      clients[i].send({ type: 'toggle_ready' });
+    }
+    await clients[0].waitFor(
+      (m) => m.type === 'room_update' && m.room.players.length === 6 && m.room.players.every((p) => p.ready),
+    );
+
+    clients[0].send({ type: 'update_settings', settings: { deckSize: 'double', flipMode: 'manual' } });
+    await clients[0].waitFor((m) => m.type === 'room_update' && m.room.settings.deckSize === 'double');
+
+    clients[0].send({ type: 'start_game' });
+    const start0 = await clients[0].waitFor((m) => m.type === 'hg_start');
+    assert.equal(start0.state.players.length, 6);
+    assert.equal(start0.state.activePlayerId, w0.playerId);
+
+    // Host flips first card
+    clients[0].send({ type: 'hg_flip' });
+    const afterFlip = await clients[5].waitFor((m) => m.type === 'hg_state');
+    assert.equal(afterFlip.state.tableCardCount, 1);
+    assert.ok(afterFlip.state.players[0].topCard);
+  } finally {
+    clients.forEach((c) => c.close());
+    await app.close();
+  }
+});
+
+test('Stuck On Me enforces secret card privacy over real WebSockets and finishes match', async () => {
+  const { app, wsUrl } = await startTestServer();
+  const c1 = createWsHelper(wsUrl);
+  const c2 = createWsHelper(wsUrl);
+  const c3 = createWsHelper(wsUrl);
+  try {
+    await Promise.all([c1.ready, c2.ready, c3.ready]);
+    c1.send({ type: 'create_room', gameType: 'stuckonme', nickname: '甲' });
+    const w1 = await c1.waitFor((m) => m.type === 'welcome');
+    assert.equal(w1.room.gameType, 'stuckonme');
+    const code = w1.room.code;
+
+    c2.send({ type: 'join_room', roomCode: code, nickname: '乙' });
+    const w2 = await c2.waitFor((m) => m.type === 'welcome');
+    c3.send({ type: 'join_room', roomCode: code, nickname: '丙' });
+    const w3 = await c3.waitFor((m) => m.type === 'welcome');
+
+    c2.send({ type: 'toggle_ready' });
+    c3.send({ type: 'toggle_ready' });
+    await c1.waitFor((m) => m.type === 'room_update' && m.room.players.every((p) => p.ready));
+
+    c1.send({ type: 'start_game' });
+    const [s1, s2, s3] = await Promise.all([
+      c1.waitFor((m) => m.type === 'som_start'),
+      c2.waitFor((m) => m.type === 'som_start'),
+      c3.waitFor((m) => m.type === 'som_start'),
+    ]);
+
+    // Verify strict privacy over real WS frames
+    assert.equal(s1.state.players.find((p) => p.id === w1.playerId).secretCard, null);
+    assert.equal(s2.state.players.find((p) => p.id === w2.playerId).secretCard, null);
+    assert.equal(s3.state.players.find((p) => p.id === w3.playerId).secretCard, null);
+
+    // c2 knows c1's card!
+    const c1ActualCard = s2.state.players.find((p) => p.id === w1.playerId).secretCard;
+    const c2ActualCard = s1.state.players.find((p) => p.id === w2.playerId).secretCard;
+    assert.ok(c1ActualCard && c2ActualCard);
+
+    // Ask -> Answer -> Guess flow
+    c1.send({ type: 'som_ask', question: '我是动物吗？' });
+    await c2.waitFor((m) => m.type === 'som_state' && m.state.phase === 'answer');
+    c2.send({ type: 'som_answer', answer: 'yes', note: '挺可爱' });
+    await c1.waitFor((m) => m.type === 'som_state' && m.state.phase === 'post_answer');
+
+    // c1 guesses correctly -> rank #1
+    c1.send({ type: 'som_guess', cardId: c1ActualCard.id });
+    const g1 = await c1.waitFor((m) => m.type === 'som_guess_result');
+    assert.equal(g1.correct, true);
+    assert.equal(g1.solveRank, 1);
+
+    // c2 guesses correctly -> only c3 left -> game_over
+    c2.send({ type: 'som_guess', cardId: c2ActualCard.id });
+    const over = await c3.waitFor((m) => m.type === 'game_over');
+    assert.equal(over.gameType, 'stuckonme');
+    assert.equal(over.reason, 'all_solved');
+    assert.equal(over.rankings.length, 3);
+    assert.equal(over.rankings[0].id, w1.playerId);
+    assert.equal(over.rankings[1].id, w2.playerId);
+  } finally {
+    c1.close();
+    c2.close();
+    c3.close();
     await app.close();
   }
 });

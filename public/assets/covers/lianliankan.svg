@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE6D8"/>
+      <stop offset="100%" stop-color="#FFD4E5"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="96" cy="70" r="80" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="560" cy="300" r="100" fill="#FFFFFF" opacity="0.25"/>
+  <!-- Board shadow -->
+  <rect x="116" y="66" width="408" height="236" rx="28" fill="#E6C2AC" opacity="0.45"/>
+  <rect x="108" y="56" width="424" height="236" rx="28" fill="#FFF7EE" stroke="#E8CDB4" stroke-width="6"/>
+  <!-- Tile grid -->
+  <g font-family="Apple Color Emoji, Segoe UI Emoji, sans-serif" font-size="48" text-anchor="middle" dominant-baseline="central">
+    <rect x="138" y="84" width="80" height="80" rx="18" fill="#FFE0EB" stroke="#F59BB9" stroke-width="4"/>
+    <text x="178" y="126">🍓</text>
+    <rect x="234" y="84" width="80" height="80" rx="18" fill="#FFECD6" stroke="#F5C080" stroke-width="4"/>
+    <text x="274" y="126">🍊</text>
+    <rect x="330" y="84" width="80" height="80" rx="18" fill="#FFF8CE" stroke="#E8D264" stroke-width="4"/>
+    <text x="370" y="126">🍋</text>
+    <rect x="426" y="84" width="80" height="80" rx="18" fill="#E1F9EC" stroke="#85D8AD" stroke-width="4"/>
+    <text x="466" y="126">🍉</text>
+
+    <rect x="138" y="182" width="80" height="80" rx="18" fill="#EFE4FF" stroke="#C5A6F5" stroke-width="4"/>
+    <text x="178" y="224">🍇</text>
+    <rect x="234" y="182" width="80" height="80" rx="18" fill="#E6F7FF" stroke="#96D0F0" stroke-width="4"/>
+    <text x="274" y="224">🍦</text>
+    <rect x="330" y="182" width="80" height="80" rx="18" fill="#FFE9DE" stroke="#F2B89A" stroke-width="4"/>
+    <text x="370" y="224">🍑</text>
+    <rect x="426" y="182" width="80" height="80" rx="18" fill="#FFE0EB" stroke="#FF5A5F" stroke-width="5"/>
+    <text x="466" y="224">🍓</text>
+  </g>
+  <!-- Glowing connection beam -->
+  <polyline points="178,124 178,44 466,44 466,222" fill="none" stroke="#FF5A5F" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity="0.28"/>
+  <polyline points="178,124 178,44 466,44 466,222" fill="none" stroke="#FF5A5F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="178,124 178,44 466,44 466,222" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  <circle cx="178" cy="124" r="11" fill="#FF5A5F" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="466" cy="222" r="11" fill="#FF5A5F" stroke="#FFFFFF" stroke-width="4"/>
+  
+  <path d="M 320 28 L 324.48 39.519999999999996 L 336 44 L 324.48 48.480000000000004 L 320 60 L 315.52 48.480000000000004 L 304 44 L 315.52 39.519999999999996 Z" fill="#FACC15"/>
+  
+  <path d="M 74 171 L 77.64 180.36 L 87 184 L 77.64 187.64 L 74 197 L 70.36 187.64 L 61 184 L 70.36 180.36 Z" fill="#FFFFFF"/>
+  
+  <path d="M 566 84 L 569.92 94.08 L 580 98 L 569.92 101.92 L 566 112 L 562.08 101.92 L 552 98 L 562.08 94.08 Z" fill="#FF5A5F"/>
+</svg>

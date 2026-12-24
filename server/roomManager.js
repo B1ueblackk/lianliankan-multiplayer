@@ -9,6 +9,8 @@ import {
   findPath,
   shuffleBoard,
 } from './gameEngine.js';
+import { createHalliGalliController } from './games/halliGalli.js';
+import { createStuckOnMeController, SOM_DECKS } from './games/stuckOnMe.js';
 
 export const MAX_PLAYERS = 6;
 export const PLAYER_COLORS = [
@@ -21,10 +23,20 @@ export const PLAYER_COLORS = [
 ];
 export const DEFAULT_AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐱', '🐶'];
 
+export const GAME_META = {
+  lianliankan: { key: 'lianliankan', name: '极速连连看', icon: '🔗', minPlayers: 1 },
+  halligalli: { key: 'halligalli', name: '德国心脏病', icon: '🔔', minPlayers: 2 },
+  stuckonme: { key: 'stuckonme', name: '猜猜我是谁', icon: '🃏', minPlayers: 2 },
+};
+
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const VALID_GAME_TYPES = new Set(Object.keys(GAME_META));
 const VALID_MODES = new Set(['shared', 'race']);
 const VALID_THEMES = new Set(['fruits', 'animals', 'mahjong']);
 const VALID_TIME_LIMITS = new Set([0, 90, 150, 240]);
+const VALID_HG_DECK_SIZES = new Set(['standard', 'double']);
+const VALID_HG_FLIP_MODES = new Set(['auto5', 'auto3', 'manual']);
+const VALID_SOM_DECKS = new Set([...Object.keys(SOM_DECKS), 'custom']);
 const FINISH_BONUSES = [300, 200, 100];
 const ALLOWED_REACTIONS = new Map([
   ['🔥', '太快了'],
@@ -34,6 +46,21 @@ const ALLOWED_REACTIONS = new Map([
   ['⚡', '冲啊'],
   ['😭', '手滑了'],
 ]);
+
+function defaultSettingsFor(gameType) {
+  if (gameType === 'halligalli') {
+    return { deckSize: 'standard', flipMode: 'auto5' };
+  }
+  if (gameType === 'stuckonme') {
+    return { deck: 'animals', customWords: '' };
+  }
+  return {
+    mode: 'shared',
+    boardSize: 'medium',
+    theme: 'fruits',
+    timeLimit: 150,
+  };
+}
 
 function sanitizeNickname(raw, fallbackIndex) {
   const cleaned = String(raw ?? '')
@@ -88,6 +115,8 @@ export function createRoomManager(options = {}) {
       clearInterval(room.tickTimer);
       room.tickTimer = null;
     }
+    halliGalli.cleanup(room);
+    stuckOnMe.cleanup(room);
   }
 
   function clearPlayerGraceTimer(player) {
@@ -97,10 +126,57 @@ export function createRoomManager(options = {}) {
     }
   }
 
+  function broadcast(room, msg, excludePlayerId = null) {
+    for (const player of room.players) {
+      if (excludePlayerId && player.id === excludePlayerId) continue;
+      if (player.connected && player.ws) {
+        player.ws.send(msg);
+      }
+    }
+  }
+
+  function finishRoomGame(room, reason, customRankings = null) {
+    if (room.status === 'finished') return;
+    clearRoomTimers(room);
+    room.status = 'finished';
+    room.sprintMode = false;
+    room.endedAt = Date.now();
+    for (const p of room.players) {
+      p.selectedTile = null;
+    }
+
+    const rankings = customRankings || computeRankings(room);
+    const payload = {
+      type: 'game_over',
+      gameType: room.gameType,
+      reason,
+      durationMs: room.startedAt ? Math.max(0, room.endedAt - room.startedAt) : 0,
+      rankings,
+      room: serializeRoom(room),
+    };
+    if (room.gameType === 'lianliankan') {
+      payload.mode = room.settings.mode;
+      payload.totalPairs = room.totalPairs;
+    }
+    broadcast(room, payload);
+  }
+
+  const halliGalli = createHalliGalliController({
+    broadcast,
+    finishRoomGame,
+    bellLockMs: options.hgBellLockMs ?? 1500,
+    flipIntervals: options.hgFlipIntervals,
+  });
+
+  const stuckOnMe = createStuckOnMeController({
+    finishRoomGame,
+  });
+
   function serializePlayer(player, room) {
+    const isLlk = room.gameType === 'lianliankan';
     const totalPairs = room.totalPairs || 0;
     const remainingPairs =
-      room.settings.mode === 'race'
+      isLlk && room.settings.mode === 'race'
         ? player.remainingPairs ?? totalPairs
         : room.remainingPairs ?? totalPairs;
     return {
@@ -125,19 +201,30 @@ export function createRoomManager(options = {}) {
         player.finishedAt && room.startedAt
           ? Math.max(0, player.finishedAt - room.startedAt)
           : null,
-      selectedTile: room.settings.mode === 'shared' ? player.selectedTile : null,
+      selectedTile: isLlk && room.settings.mode === 'shared' ? player.selectedTile : null,
     };
   }
 
   function serializeRoom(room) {
     const now = Date.now();
+    const meta = GAME_META[room.gameType] || GAME_META.lianliankan;
     return {
       code: room.code,
+      gameType: room.gameType,
+      gameName: meta.name,
+      gameIcon: meta.icon,
+      minPlayers: meta.minPlayers,
       hostId: room.hostId,
       status: room.status,
       settings: { ...room.settings },
-      rows: room.rows || BOARD_PRESETS[room.settings.boardSize].rows,
-      cols: room.cols || BOARD_PRESETS[room.settings.boardSize].cols,
+      rows:
+        room.gameType === 'lianliankan'
+          ? room.rows || BOARD_PRESETS[room.settings.boardSize]?.rows || 8
+          : 0,
+      cols:
+        room.gameType === 'lianliankan'
+          ? room.cols || BOARD_PRESETS[room.settings.boardSize]?.cols || 12
+          : 0,
       totalPairs: room.totalPairs || 0,
       remainingPairs: room.remainingPairs || 0,
       sprintMode: Boolean(room.sprintMode),
@@ -145,15 +232,6 @@ export function createRoomManager(options = {}) {
       maxPlayers: MAX_PLAYERS,
       players: room.players.map((p) => serializePlayer(p, room)),
     };
-  }
-
-  function broadcast(room, msg, excludePlayerId = null) {
-    for (const player of room.players) {
-      if (excludePlayerId && player.id === excludePlayerId) continue;
-      if (player.connected && player.ws) {
-        player.ws.send(msg);
-      }
-    }
   }
 
   function broadcastRoomUpdate(room) {
@@ -214,27 +292,38 @@ export function createRoomManager(options = {}) {
       nextHost.ready = true;
     }
 
-    if (room.settings.mode === 'shared' && removed.selectedTile) {
-      broadcast(room, {
-        type: 'remote_select',
-        playerId: removed.id,
-        color: removed.color,
-        tile: null,
-      });
+    if (room.gameType === 'lianliankan') {
+      if (room.settings.mode === 'shared' && removed.selectedTile) {
+        broadcast(room, {
+          type: 'remote_select',
+          playerId: removed.id,
+          color: removed.color,
+          tile: null,
+        });
+      }
+      broadcastRoomUpdate(room);
+
+      if (room.status === 'playing' && room.settings.mode === 'race') {
+        const connected = room.players.filter((p) => p.connected);
+        if (connected.length > 0 && connected.every((p) => Boolean(p.finishedAt))) {
+          finishRoomGame(room, 'all_finished');
+        }
+      }
+      return;
     }
 
     broadcastRoomUpdate(room);
-
-    // Check if remaining connected players all finished in race mode
-    if (room.status === 'playing' && room.settings.mode === 'race') {
-      const connected = room.players.filter((p) => p.connected);
-      if (connected.length > 0 && connected.every((p) => Boolean(p.finishedAt))) {
-        finishGame(room, 'all_finished');
-      }
+    if (room.gameType === 'halligalli') {
+      halliGalli.handlePlayerRemoved(room, playerId);
+    } else if (room.gameType === 'stuckonme') {
+      stuckOnMe.handlePlayerRemoved(room, playerId);
     }
   }
 
   function computeRankings(room) {
+    if (room.gameType === 'halligalli') return halliGalli.computeRankings(room);
+    if (room.gameType === 'stuckonme') return stuckOnMe.computeRankings(room);
+
     const list = room.players.map((p) => serializePlayer(p, room));
     if (room.settings.mode === 'race') {
       list.sort((a, b) => {
@@ -256,28 +345,6 @@ export function createRoomManager(options = {}) {
     return list.map((p, i) => ({ ...p, rank: i + 1 }));
   }
 
-  function finishGame(room, reason) {
-    if (room.status === 'finished') return;
-    clearRoomTimers(room);
-    room.status = 'finished';
-    room.sprintMode = false;
-    room.endedAt = Date.now();
-    for (const p of room.players) {
-      p.selectedTile = null;
-    }
-
-    const rankings = computeRankings(room);
-    broadcast(room, {
-      type: 'game_over',
-      reason,
-      mode: room.settings.mode,
-      totalPairs: room.totalPairs,
-      durationMs: room.startedAt ? Math.max(0, room.endedAt - room.startedAt) : 0,
-      rankings,
-      room: serializeRoom(room),
-    });
-  }
-
   function startTimerLoop(room) {
     clearInterval(room.tickTimer);
     room.tickTimer = setInterval(() => {
@@ -295,19 +362,22 @@ export function createRoomManager(options = {}) {
         sprintMode: Boolean(room.sprintMode),
       });
       if (room.endsAt && now >= room.endsAt) {
-        finishGame(room, room.sprintMode ? 'sprint_ended' : 'timeout');
+        finishRoomGame(room, room.sprintMode ? 'sprint_ended' : 'timeout');
       }
     }, tickIntervalMs);
     room.tickTimer.unref?.();
   }
 
   function handleCreateRoom(ws, msg) {
-    // Clean up existing session if socket was already in another room
     const prev = getSession(ws);
     if (prev) {
       detachClientSession(ws);
       removePlayerFromRoom(prev.room, prev.player.id);
     }
+
+    const requestedType = String(msg.gameType || 'lianliankan').trim();
+    const gameType = VALID_GAME_TYPES.has(requestedType) ? requestedType : 'lianliankan';
+    const settings = defaultSettingsFor(gameType);
 
     const code = generateRoomCode();
     const playerId = crypto.randomUUID();
@@ -338,22 +408,20 @@ export function createRoomManager(options = {}) {
       finishRank: null,
       selectedTile: null,
       lastChatAt: 0,
+      hg: null,
+      som: null,
     };
 
     const room = {
       code,
+      gameType,
       hostId: playerId,
       status: 'lobby',
-      settings: {
-        mode: 'shared',
-        boardSize: 'medium',
-        theme: 'fruits',
-        timeLimit: 150,
-      },
+      settings,
       players: [player],
       sharedBoard: null,
-      rows: BOARD_PRESETS.medium.rows,
-      cols: BOARD_PRESETS.medium.cols,
+      rows: gameType === 'lianliankan' ? BOARD_PRESETS.medium.rows : 0,
+      cols: gameType === 'lianliankan' ? BOARD_PRESETS.medium.cols : 0,
       totalPairs: 0,
       remainingPairs: 0,
       startedAt: null,
@@ -363,6 +431,8 @@ export function createRoomManager(options = {}) {
       countdownTimer: null,
       tickTimer: null,
       nextFinishRank: 1,
+      hg: null,
+      som: null,
     };
 
     rooms.set(code, room);
@@ -425,6 +495,8 @@ export function createRoomManager(options = {}) {
       finishRank: null,
       selectedTile: null,
       lastChatAt: 0,
+      hg: null,
+      som: null,
     };
 
     room.players.push(player);
@@ -455,7 +527,6 @@ export function createRoomManager(options = {}) {
       return;
     }
 
-    // Detach old socket if it differed
     if (player.ws && player.ws !== ws) {
       detachClientSession(player.ws);
       try {
@@ -470,28 +541,43 @@ export function createRoomManager(options = {}) {
     player.connected = true;
     clientSessions.set(ws, { roomCode: room.code, playerId: player.id });
 
-    const activeBoard =
-      room.status === 'playing' || room.status === 'countdown'
-        ? room.settings.mode === 'shared'
-          ? room.sharedBoard
-          : player.board
-        : null;
-
-    ws.send({
+    const isActive = room.status === 'playing' || room.status === 'countdown';
+    const welcomePayload = {
       type: 'welcome',
       playerId: player.id,
       sessionToken: player.sessionToken,
       reconnected: true,
       room: serializeRoom(room),
-      board: activeBoard,
-      hintsLeft: player.hintsLeft,
-      shufflesLeft: player.shufflesLeft,
-      remainingPairs:
-        room.settings.mode === 'race' ? player.remainingPairs : room.remainingPairs,
+      board: null,
       rankings: room.status === 'finished' ? computeRankings(room) : null,
-    });
+    };
 
+    if (isActive && room.gameType === 'lianliankan') {
+      welcomePayload.board = room.settings.mode === 'shared' ? room.sharedBoard : player.board;
+      welcomePayload.hintsLeft = player.hintsLeft;
+      welcomePayload.shufflesLeft = player.shufflesLeft;
+      welcomePayload.remainingPairs =
+        room.settings.mode === 'race' ? player.remainingPairs : room.remainingPairs;
+    } else if (isActive && room.gameType === 'halligalli') {
+      welcomePayload.hgState = halliGalli.serializeState(room);
+    } else if (isActive && room.gameType === 'stuckonme') {
+      welcomePayload.somState = stuckOnMe.serializeForPlayer(room, player.id);
+    }
+
+    ws.send(welcomePayload);
     broadcastRoomUpdate(room);
+    if (isActive && room.gameType === 'halligalli') {
+      broadcast(room, { type: 'hg_state', state: halliGalli.serializeState(room) });
+    } else if (isActive && room.gameType === 'stuckonme') {
+      for (const p of room.players) {
+        if (p.connected && p.ws) {
+          p.ws.send({
+            type: 'som_state',
+            state: stuckOnMe.serializeForPlayer(room, p.id),
+          });
+        }
+      }
+    }
   }
 
   function handleLeaveRoom(ws) {
@@ -517,36 +603,65 @@ export function createRoomManager(options = {}) {
     }
 
     const patch = msg.settings || msg;
-    if (patch.mode !== undefined) {
-      if (!VALID_MODES.has(patch.mode)) {
-        sendError(ws, 'INVALID_SETTING', '无效的游戏模式');
-        return;
+
+    if (room.gameType === 'lianliankan') {
+      if (patch.mode !== undefined) {
+        if (!VALID_MODES.has(patch.mode)) {
+          sendError(ws, 'INVALID_SETTING', '无效的游戏模式');
+          return;
+        }
+        room.settings.mode = patch.mode;
       }
-      room.settings.mode = patch.mode;
-    }
-    if (patch.boardSize !== undefined) {
-      if (!BOARD_PRESETS[patch.boardSize]) {
-        sendError(ws, 'INVALID_SETTING', '无效的棋盘大小');
-        return;
+      if (patch.boardSize !== undefined) {
+        if (!BOARD_PRESETS[patch.boardSize]) {
+          sendError(ws, 'INVALID_SETTING', '无效的棋盘大小');
+          return;
+        }
+        room.settings.boardSize = patch.boardSize;
+        room.rows = BOARD_PRESETS[patch.boardSize].rows;
+        room.cols = BOARD_PRESETS[patch.boardSize].cols;
       }
-      room.settings.boardSize = patch.boardSize;
-      room.rows = BOARD_PRESETS[patch.boardSize].rows;
-      room.cols = BOARD_PRESETS[patch.boardSize].cols;
-    }
-    if (patch.theme !== undefined) {
-      if (!VALID_THEMES.has(patch.theme)) {
-        sendError(ws, 'INVALID_SETTING', '无效的图案主题');
-        return;
+      if (patch.theme !== undefined) {
+        if (!VALID_THEMES.has(patch.theme)) {
+          sendError(ws, 'INVALID_SETTING', '无效的图案主题');
+          return;
+        }
+        room.settings.theme = patch.theme;
       }
-      room.settings.theme = patch.theme;
-    }
-    if (patch.timeLimit !== undefined) {
-      const limit = Number(patch.timeLimit);
-      if (!VALID_TIME_LIMITS.has(limit)) {
-        sendError(ws, 'INVALID_SETTING', '无效的对局时长');
-        return;
+      if (patch.timeLimit !== undefined) {
+        const limit = Number(patch.timeLimit);
+        if (!VALID_TIME_LIMITS.has(limit)) {
+          sendError(ws, 'INVALID_SETTING', '无效的对局时长');
+          return;
+        }
+        room.settings.timeLimit = limit;
       }
-      room.settings.timeLimit = limit;
+    } else if (room.gameType === 'halligalli') {
+      if (patch.deckSize !== undefined) {
+        if (!VALID_HG_DECK_SIZES.has(patch.deckSize)) {
+          sendError(ws, 'INVALID_SETTING', '无效的牌堆规格');
+          return;
+        }
+        room.settings.deckSize = patch.deckSize;
+      }
+      if (patch.flipMode !== undefined) {
+        if (!VALID_HG_FLIP_MODES.has(patch.flipMode)) {
+          sendError(ws, 'INVALID_SETTING', '无效的翻牌节奏');
+          return;
+        }
+        room.settings.flipMode = patch.flipMode;
+      }
+    } else if (room.gameType === 'stuckonme') {
+      if (patch.deck !== undefined) {
+        if (!VALID_SOM_DECKS.has(patch.deck)) {
+          sendError(ws, 'INVALID_SETTING', '无效的牌库类型');
+          return;
+        }
+        room.settings.deck = patch.deck;
+      }
+      if (patch.customWords !== undefined) {
+        room.settings.customWords = String(patch.customWords ?? '').slice(0, 800);
+      }
     }
 
     broadcastRoomUpdate(room);
@@ -557,11 +672,7 @@ export function createRoomManager(options = {}) {
     if (!session) return;
     const { room, player } = session;
     if (room.status !== 'lobby') return;
-    if (room.hostId === player.id) {
-      player.ready = true;
-    } else {
-      player.ready = !player.ready;
-    }
+    player.ready = room.hostId === player.id ? true : !player.ready;
     broadcastRoomUpdate(room);
   }
 
@@ -578,22 +689,44 @@ export function createRoomManager(options = {}) {
       return;
     }
 
+    const meta = GAME_META[room.gameType] || GAME_META.lianliankan;
     const connectedPlayers = room.players.filter((p) => p.connected);
-    if (connectedPlayers.length > 1) {
-      const allReady = connectedPlayers.every(
-        (p) => p.id === room.hostId || p.ready,
+    if (connectedPlayers.length < meta.minPlayers) {
+      sendError(
+        ws,
+        'NOT_ENOUGH_PLAYERS',
+        `「${meta.name}」至少需要 ${meta.minPlayers} 位玩家（可复制邀请链接或新开标签页试玩）`,
       );
+      return;
+    }
+    if (connectedPlayers.length > 1) {
+      const allReady = connectedPlayers.every((p) => p.id === room.hostId || p.ready);
       if (!allReady) {
         sendError(ws, 'NOT_READY', '还有玩家未准备，请等待大家准备后再开始');
         return;
       }
     }
 
+    clearRoomTimers(room);
+
+    if (room.gameType === 'halligalli') {
+      halliGalli.startGame(room);
+      return;
+    }
+
+    if (room.gameType === 'stuckonme') {
+      const result = stuckOnMe.startGame(room);
+      if (!result.ok) {
+        sendError(ws, result.code || 'INVALID_DECK', result.message);
+      }
+      return;
+    }
+
+    // Lianliankan start flow
     const preset = BOARD_PRESETS[room.settings.boardSize];
     const seed = crypto.randomInt(1, 2 ** 31 - 1);
     const board = createBoard(preset.rows, preset.cols, preset.types, seed);
 
-    clearRoomTimers(room);
     room.status = 'countdown';
     room.rows = board.rows;
     room.cols = board.cols;
@@ -604,12 +737,7 @@ export function createRoomManager(options = {}) {
     room.endedAt = null;
     room.sprintMode = false;
     room.nextFinishRank = 1;
-
-    if (room.settings.mode === 'shared') {
-      room.sharedBoard = board.grid;
-    } else {
-      room.sharedBoard = null;
-    }
+    room.sharedBoard = room.settings.mode === 'shared' ? board.grid : null;
 
     for (const p of room.players) {
       p.score = 0;
@@ -666,6 +794,7 @@ export function createRoomManager(options = {}) {
     const session = getSession(ws);
     if (!session) return;
     const { room, player } = session;
+    if (room.gameType !== 'lianliankan') return;
     if (room.status !== 'playing' || room.settings.mode !== 'shared') return;
 
     const tile = msg.tile;
@@ -701,52 +830,31 @@ export function createRoomManager(options = {}) {
     const session = getSession(ws);
     if (!session) return;
     const { room, player } = session;
-    if (room.status !== 'playing') return;
+    if (room.gameType !== 'lianliankan' || room.status !== 'playing') return;
 
     const { r1, c1, r2, c2 } = msg;
     const isShared = room.settings.mode === 'shared';
     const board = isShared ? room.sharedBoard : player.board;
-
     if (!board) return;
+
     if (!isShared && player.finishedAt) {
-      ws.send({
-        type: 'match_rejected',
-        r1,
-        c1,
-        r2,
-        c2,
-        reason: 'already_finished',
-      });
+      ws.send({ type: 'match_rejected', r1, c1, r2, c2, reason: 'already_finished' });
       return;
     }
 
     const path = findPath(board, r1, c1, r2, c2);
     if (!path) {
-      ws.send({
-        type: 'match_rejected',
-        r1,
-        c1,
-        r2,
-        c2,
-        reason: 'invalid_path',
-      });
+      ws.send({ type: 'match_rejected', r1, c1, r2, c2, reason: 'invalid_path' });
       return;
     }
 
-    // Clear matched pair
     board[r1][c1] = 0;
     board[r2][c2] = 0;
 
     const now = Date.now();
-    if (now - player.lastMatchAt <= comboWindowMs) {
-      player.combo = (player.combo || 0) + 1;
-    } else {
-      player.combo = 1;
-    }
+    player.combo = now - player.lastMatchAt <= comboWindowMs ? (player.combo || 0) + 1 : 1;
     player.lastMatchAt = now;
-    if (player.combo > player.maxCombo) {
-      player.maxCombo = player.combo;
-    }
+    if (player.combo > player.maxCombo) player.maxCombo = player.combo;
 
     const scoreDelta = calculateMatchScore(player.combo);
     player.score += scoreDelta;
@@ -761,8 +869,6 @@ export function createRoomManager(options = {}) {
 
     if (isShared) {
       room.remainingPairs = remainingPairs;
-
-      // Clear selections referencing cleared tiles
       for (const p of room.players) {
         if (
           p.selectedTile &&
@@ -796,7 +902,7 @@ export function createRoomManager(options = {}) {
       });
 
       if (remainingPairs === 0) {
-        finishGame(room, 'cleared');
+        finishRoomGame(room, 'cleared');
       }
       return;
     }
@@ -857,7 +963,7 @@ export function createRoomManager(options = {}) {
 
       const connectedPlayers = room.players.filter((p) => p.connected);
       if (connectedPlayers.length > 0 && connectedPlayers.every((p) => Boolean(p.finishedAt))) {
-        finishGame(room, 'all_finished');
+        finishRoomGame(room, 'all_finished');
       } else if (player.finishRank === 1 && connectedPlayers.length > 1) {
         const sprintEnd = now + sprintDurationMs;
         if (!room.endsAt || sprintEnd < room.endsAt) {
@@ -879,7 +985,7 @@ export function createRoomManager(options = {}) {
     const session = getSession(ws);
     if (!session) return;
     const { room, player } = session;
-    if (room.status !== 'playing') return;
+    if (room.gameType !== 'lianliankan' || room.status !== 'playing') return;
 
     const isShared = room.settings.mode === 'shared';
     if (!isShared && player.finishedAt) return;
@@ -897,18 +1003,14 @@ export function createRoomManager(options = {}) {
     }
 
     player.hintsLeft -= 1;
-    ws.send({
-      type: 'hint_result',
-      pair,
-      hintsLeft: player.hintsLeft,
-    });
+    ws.send({ type: 'hint_result', pair, hintsLeft: player.hintsLeft });
   }
 
   function handleRequestShuffle(ws) {
     const session = getSession(ws);
     if (!session) return;
     const { room, player } = session;
-    if (room.status !== 'playing') return;
+    if (room.gameType !== 'lianliankan' || room.status !== 'playing') return;
 
     if (room.settings.mode !== 'race') {
       sendError(ws, 'SHUFFLE_DISABLED', '同屏抢消模式仅在死局时自动重排');
@@ -947,6 +1049,8 @@ export function createRoomManager(options = {}) {
     room.endsAt = null;
     room.endedAt = null;
     room.sprintMode = false;
+    room.hg = null;
+    room.som = null;
 
     for (const p of room.players) {
       p.ready = p.id === room.hostId;
@@ -960,6 +1064,8 @@ export function createRoomManager(options = {}) {
       p.finishRank = null;
       p.selectedTile = null;
       p.board = null;
+      halliGalli.resetPlayer(p);
+      stuckOnMe.resetPlayer(p);
     }
 
     broadcastRoomUpdate(room);
@@ -1048,6 +1154,7 @@ export function createRoomManager(options = {}) {
       case 'start_game':
         handleStartGame(ws);
         break;
+      // Lianliankan
       case 'select_tile':
         handleSelectTile(ws, msg);
         break;
@@ -1060,6 +1167,50 @@ export function createRoomManager(options = {}) {
       case 'request_shuffle':
         handleRequestShuffle(ws);
         break;
+      // Halli Galli
+      case 'hg_flip': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'halligalli') halliGalli.flipCard(s.room, s.player);
+        break;
+      }
+      case 'hg_ring': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'halligalli') halliGalli.ringBell(s.room, s.player);
+        break;
+      }
+      // Stuck On Me
+      case 'som_ask': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'stuckonme') {
+          stuckOnMe.askQuestion(s.room, s.player, msg.question);
+        }
+        break;
+      }
+      case 'som_answer': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'stuckonme') {
+          stuckOnMe.answerQuestion(s.room, s.player, msg.answer, msg.note);
+        }
+        break;
+      }
+      case 'som_pass_turn': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'stuckonme') stuckOnMe.passTurn(s.room, s.player);
+        break;
+      }
+      case 'som_guess': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'stuckonme') {
+          stuckOnMe.makeGuess(s.room, s.player, msg.cardId);
+        }
+        break;
+      }
+      case 'som_end_early': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'stuckonme') stuckOnMe.endEarly(s.room, s.player);
+        break;
+      }
+      // Common
       case 'return_to_lobby':
         handleReturnToLobby(ws);
         break;
@@ -1080,14 +1231,13 @@ export function createRoomManager(options = {}) {
     const { room, player } = session;
     detachClientSession(ws);
 
-    // Guard against stale socket closing after a reconnect already swapped player.ws
     if (player.ws !== ws) return;
 
     player.ws = null;
     player.connected = false;
     player.selectedTile = null;
 
-    if (room.settings.mode === 'shared') {
+    if (room.gameType === 'lianliankan' && room.settings.mode === 'shared') {
       broadcast(room, {
         type: 'remote_select',
         playerId: player.id,
@@ -1099,8 +1249,7 @@ export function createRoomManager(options = {}) {
     broadcastRoomUpdate(room);
 
     clearPlayerGraceTimer(player);
-    const delay =
-      room.status === 'lobby' ? lobbyDisconnectGraceMs : disconnectGraceMs;
+    const delay = room.status === 'lobby' ? lobbyDisconnectGraceMs : disconnectGraceMs;
     player.disconnectTimer = setTimeout(() => {
       player.disconnectTimer = null;
       if (!player.connected && rooms.has(room.code)) {
@@ -1115,10 +1264,7 @@ export function createRoomManager(options = {}) {
     for (const room of rooms.values()) {
       playerCount += room.players.length;
     }
-    return {
-      rooms: rooms.size,
-      players: playerCount,
-    };
+    return { rooms: rooms.size, players: playerCount };
   }
 
   function destroy() {

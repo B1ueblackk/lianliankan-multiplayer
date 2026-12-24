@@ -1,5 +1,7 @@
-import { BoardRenderer } from './boardRenderer.js?v=2';
-import { SoundFX } from './sound.js';
+import { BoardRenderer } from './boardRenderer.js?v=3';
+import { HalliGalliUI } from './games/halliGalliUI.js?v=3';
+import { StuckOnMeUI } from './games/stuckOnMeUI.js?v=3';
+import { SoundFX } from './sound.js?v=3';
 
 const REACTIONS = [
   { emoji: '🔥', label: '太快了' },
@@ -19,7 +21,6 @@ const sound = new SoundFX();
 const state = {
   ws: null,
   connected: false,
-  reconnecting: false,
   heartbeatTimer: null,
   reconnectTimer: null,
   intentionalClose: false,
@@ -30,7 +31,6 @@ const state = {
   selectedTile: null,
   hintsLeft: 3,
   shufflesLeft: 0,
-  remainingMs: null,
   timerBaseMs: null,
   timerReceivedAt: 0,
   timerInterval: null,
@@ -39,22 +39,23 @@ const state = {
   myFinished: false,
   pendingAction: null,
   chatLog: [],
+  customWordsTimer: null,
 };
 
-// DOM references
 const els = {
   toastContainer: document.getElementById('toast-container'),
   viewHome: document.getElementById('view-home'),
   viewLobby: document.getElementById('view-lobby'),
   viewGame: document.getElementById('view-game'),
+  viewHalliGalli: document.getElementById('view-halligalli'),
+  viewStuckOnMe: document.getElementById('view-stuckonme'),
   inputNickname: document.getElementById('input-nickname'),
   avatarPicker: document.getElementById('avatar-picker'),
-  btnCreateRoom: document.getElementById('btn-create-room'),
   formJoinRoom: document.getElementById('form-join-room'),
   inputRoomCode: document.getElementById('input-room-code'),
-  btnJoinRoom: document.getElementById('btn-join-room'),
   connStatus: document.getElementById('conn-status'),
 
+  lobbyGameBadge: document.getElementById('lobby-game-badge'),
   lobbyRoomCode: document.getElementById('lobby-room-code'),
   btnCopyInvite: document.getElementById('btn-copy-invite'),
   lobbySeatCount: document.getElementById('lobby-seat-count'),
@@ -62,6 +63,11 @@ const els = {
   btnLeaveLobby: document.getElementById('btn-leave-lobby'),
   lobbySlots: document.getElementById('lobby-slots'),
   settingsRoleHint: document.getElementById('settings-role-hint'),
+  settingsLlk: document.getElementById('settings-lianliankan'),
+  settingsHg: document.getElementById('settings-halligalli'),
+  settingsSom: document.getElementById('settings-stuckonme'),
+  somCustomWrap: document.getElementById('som-custom-words-wrap'),
+  inputCustomWords: document.getElementById('input-custom-words'),
   btnReady: document.getElementById('btn-ready'),
   btnStartGame: document.getElementById('btn-start-game'),
   lobbyWaitTip: document.getElementById('lobby-wait-tip'),
@@ -96,19 +102,12 @@ const els = {
   resultTitle: document.getElementById('result-title'),
   resultReason: document.getElementById('result-reason'),
   resultPodium: document.getElementById('result-podium'),
+  resultTableHead: document.getElementById('result-table-head'),
   resultTableBody: document.getElementById('result-table-body'),
   btnReturnLobby: document.getElementById('btn-return-lobby'),
   resultWaitHint: document.getElementById('result-wait-hint'),
   btnResultLeave: document.getElementById('btn-result-leave'),
 };
-
-const boardRenderer = new BoardRenderer({
-  stageEl: document.getElementById('board-stage'),
-  gridEl: document.getElementById('board-grid'),
-  svgEl: document.getElementById('board-svg'),
-  fxEl: document.getElementById('board-fx'),
-  onTileClick: handleTileClick,
-});
 
 function showToast(message, kind = 'info', duration = 2600) {
   const el = document.createElement('div');
@@ -139,21 +138,71 @@ function formatTime(ms) {
 
 function formatDuration(ms) {
   if (!ms && ms !== 0) return '-';
-  const sec = (ms / 1000).toFixed(1);
-  return `${sec}秒`;
+  return `${(ms / 1000).toFixed(1)}秒`;
 }
 
 function setActiveView(viewName) {
   els.viewHome.classList.toggle('active', viewName === 'home');
   els.viewLobby.classList.toggle('active', viewName === 'lobby');
-  els.viewGame.classList.toggle('active', viewName === 'game');
+  els.viewGame.classList.toggle('active', viewName === 'lianliankan');
+  els.viewHalliGalli.classList.toggle('active', viewName === 'halligalli');
+  els.viewStuckOnMe.classList.toggle('active', viewName === 'stuckonme');
 }
 
 function updateSoundButtons() {
   const icon = sound.isMuted() ? '🔇' : '🔊';
   els.btnSoundLobby.textContent = icon;
   els.btnSoundGame.textContent = icon;
+  halliGalliUI.updateSoundIcon(icon);
+  stuckOnMeUI.updateSoundIcon(icon);
 }
+
+function toggleSound() {
+  sound.toggleMute();
+  updateSoundButtons();
+  showToast(sound.isMuted() ? '已关闭音效' : '已开启音效', 'info', 1400);
+}
+
+function leaveWithConfirm() {
+  if (state.room?.status === 'playing') {
+    if (!confirm('对局正在进行中，确定要退出房间吗？')) return;
+  }
+  send({ type: 'leave_room' });
+}
+
+function send(msg) {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify(msg));
+    return true;
+  }
+  return false;
+}
+
+const boardRenderer = new BoardRenderer({
+  stageEl: document.getElementById('board-stage'),
+  gridEl: document.getElementById('board-grid'),
+  svgEl: document.getElementById('board-svg'),
+  fxEl: document.getElementById('board-fx'),
+  onTileClick: handleTileClick,
+});
+
+const halliGalliUI = new HalliGalliUI({
+  rootEl: els.viewHalliGalli,
+  send,
+  sound,
+  showToast,
+  onLeave: leaveWithConfirm,
+  onToggleSound: toggleSound,
+});
+
+const stuckOnMeUI = new StuckOnMeUI({
+  rootEl: els.viewStuckOnMe,
+  send,
+  sound,
+  showToast,
+  onLeave: leaveWithConfirm,
+  onToggleSound: toggleSound,
+});
 
 function saveSession(roomCode, sessionToken) {
   try {
@@ -181,22 +230,13 @@ function clearSession() {
 }
 
 function getSelectedAvatar() {
-  const active = els.avatarPicker.querySelector('.avatar-btn.selected');
-  return active?.dataset.avatar || '🦊';
+  return els.avatarPicker.querySelector('.avatar-btn.selected')?.dataset.avatar || '🦊';
 }
 
 function selectAvatar(emoji) {
   els.avatarPicker.querySelectorAll('.avatar-btn').forEach((btn) => {
     btn.classList.toggle('selected', btn.dataset.avatar === emoji);
   });
-}
-
-function send(msg) {
-  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
-    state.ws.send(JSON.stringify(msg));
-    return true;
-  }
-  return false;
 }
 
 function isHost() {
@@ -225,18 +265,11 @@ function connectWebSocket() {
     els.connStatus.className = 'conn-status online';
 
     clearInterval(state.heartbeatTimer);
-    state.heartbeatTimer = setInterval(() => {
-      send({ type: 'ping' });
-    }, 15000);
+    state.heartbeatTimer = setInterval(() => send({ type: 'ping' }), 15000);
 
-    // Attempt reconnect if we have an active session
     const saved = loadSession();
     if (saved?.roomCode && saved?.sessionToken) {
-      send({
-        type: 'reconnect',
-        roomCode: saved.roomCode,
-        sessionToken: saved.sessionToken,
-      });
+      send({ type: 'reconnect', roomCode: saved.roomCode, sessionToken: saved.sessionToken });
     } else if (state.pendingAction) {
       const action = state.pendingAction;
       state.pendingAction = null;
@@ -267,9 +300,7 @@ function connectWebSocket() {
     }
   });
 
-  ws.addEventListener('error', () => {
-    // close handler will schedule reconnect
-  });
+  ws.addEventListener('error', () => {});
 }
 
 function handleServerMessage(msg) {
@@ -288,46 +319,55 @@ function handleServerMessage(msg) {
       }
       showToast(msg.message || '操作失败', 'error');
       break;
+
     case 'welcome':
       state.playerId = msg.playerId;
       state.sessionToken = msg.sessionToken;
       state.room = msg.room;
       saveSession(msg.room.code, msg.sessionToken);
       updateInviteUrlInBar(msg.room.code);
-      if (msg.reconnected) {
-        showToast('已重新连接回房间', 'success', 2000);
-      }
+      if (msg.reconnected) showToast('已重新连接回房间', 'success', 2000);
+
       if (msg.room.status === 'lobby') {
-        stopLocalTimers();
+        stopAllGameTimers();
         els.resultModal.classList.add('hidden');
         setActiveView('lobby');
         renderLobby();
       } else if (msg.room.status === 'countdown' || msg.room.status === 'playing') {
         els.resultModal.classList.add('hidden');
-        state.board = msg.board;
-        state.hintsLeft = msg.hintsLeft ?? 3;
-        state.shufflesLeft = msg.shufflesLeft ?? 0;
-        state.sprintMode = Boolean(msg.room.sprintMode);
-        const self = getSelfPlayer();
-        state.myFinished = Boolean(self?.finishedAt);
-        setActiveView('game');
-        boardRenderer.render(msg.board, msg.room.rows, msg.room.cols, msg.room.settings.theme);
-        if (msg.room.settings.mode === 'shared') {
-          boardRenderer.syncRemoteSelections(msg.room.players, state.playerId);
-        }
-        syncTimerBase(msg.room.remainingMs);
-        updateGameHud();
-        renderScoreboard();
-        if (msg.room.status === 'playing') {
-          els.countdownOverlay.classList.add('hidden');
-          startLocalTimerTick();
+        const gType = msg.room.gameType || 'lianliankan';
+        if (gType === 'lianliankan') {
+          state.board = msg.board;
+          state.hintsLeft = msg.hintsLeft ?? 3;
+          state.shufflesLeft = msg.shufflesLeft ?? 0;
+          state.sprintMode = Boolean(msg.room.sprintMode);
+          state.myFinished = Boolean(getSelfPlayer()?.finishedAt);
+          setActiveView('lianliankan');
+          boardRenderer.render(msg.board, msg.room.rows, msg.room.cols, msg.room.settings.theme);
+          if (msg.room.settings.mode === 'shared') {
+            boardRenderer.syncRemoteSelections(msg.room.players, state.playerId);
+          }
+          syncTimerBase(msg.room.remainingMs);
+          updateGameHud();
+          renderScoreboard();
+          if (msg.room.status === 'playing') {
+            els.countdownOverlay.classList.add('hidden');
+            startLocalTimerTick();
+          }
+        } else if (gType === 'halligalli') {
+          setActiveView('halligalli');
+          if (msg.hgState) halliGalliUI.renderState(msg.hgState, state.playerId, msg.room.code);
+        } else if (gType === 'stuckonme') {
+          setActiveView('stuckonme');
+          if (msg.somState) stuckOnMeUI.renderState(msg.somState, state.playerId, isHost());
         }
       } else if (msg.room.status === 'finished') {
-        setActiveView('game');
+        setActiveView(msg.room.gameType || 'lianliankan');
         if (msg.rankings) {
           showResultModal({
+            gameType: msg.room.gameType || 'lianliankan',
             reason: 'finished',
-            mode: msg.room.settings.mode,
+            mode: msg.room.settings?.mode,
             rankings: msg.rankings,
           });
         }
@@ -336,7 +376,7 @@ function handleServerMessage(msg) {
 
     case 'left_room':
       clearSession();
-      stopLocalTimers();
+      stopAllGameTimers();
       state.room = null;
       state.board = null;
       state.selectedTile = null;
@@ -349,17 +389,18 @@ function handleServerMessage(msg) {
     case 'room_update':
       state.room = msg.room;
       if (msg.room.status === 'lobby') {
-        stopLocalTimers();
+        stopAllGameTimers();
         els.resultModal.classList.add('hidden');
         setActiveView('lobby');
         renderLobby();
-      } else if (msg.room.status === 'playing' || msg.room.status === 'countdown') {
+      } else if (msg.room.gameType === 'lianliankan' && (msg.room.status === 'playing' || msg.room.status === 'countdown')) {
         renderScoreboard();
         updateGameHud();
       }
       break;
 
-    case 'game_countdown':
+    // ===== Lianliankan =====
+    case 'game_countdown': {
       state.room = msg.room;
       state.board = msg.board;
       state.selectedTile = null;
@@ -372,12 +413,13 @@ function handleServerMessage(msg) {
       els.sprintBanner.classList.add('hidden');
       els.finishedBanner.classList.add('hidden');
       els.hudCombo.classList.add('hidden');
-      setActiveView('game');
+      setActiveView('lianliankan');
       boardRenderer.render(msg.board, msg.rows, msg.cols, msg.settings.theme);
       updateGameHud();
       renderScoreboard();
       startCountdownUI(msg.countdownMs || msg.seconds * 1000);
       break;
+    }
 
     case 'game_start':
       state.room = msg.room;
@@ -385,9 +427,7 @@ function handleServerMessage(msg) {
       state.countdownInterval = null;
       els.countdownNumber.textContent = 'GO!';
       sound.countdownTick(true);
-      setTimeout(() => {
-        els.countdownOverlay.classList.add('hidden');
-      }, 360);
+      setTimeout(() => els.countdownOverlay.classList.add('hidden'), 360);
       syncTimerBase(msg.remainingMs);
       startLocalTimerTick();
       updateGameHud();
@@ -415,12 +455,8 @@ function handleServerMessage(msg) {
 
     case 'match_success': {
       const isSelf = msg.playerId === state.playerId;
-      if (msg.players && state.room) {
-        state.room.players = msg.players;
-      }
-      if (msg.boardScope === 'shared' && state.room) {
-        state.room.remainingPairs = msg.remainingPairs;
-      }
+      if (msg.players && state.room) state.room.players = msg.players;
+      if (msg.boardScope === 'shared' && state.room) state.room.remainingPairs = msg.remainingPairs;
       if (
         state.selectedTile &&
         ((state.selectedTile.r === msg.r1 && state.selectedTile.c === msg.c1) ||
@@ -479,9 +515,7 @@ function handleServerMessage(msg) {
       break;
 
     case 'player_finished':
-      if (state.room && msg.players) {
-        state.room.players = msg.players;
-      }
+      if (state.room && msg.players) state.room.players = msg.players;
       if (msg.playerId === state.playerId) {
         state.myFinished = true;
         els.finishedBanner.classList.remove('hidden');
@@ -512,8 +546,48 @@ function handleServerMessage(msg) {
       showToast('🔀 已重新排列棋盘', 'info', 1800);
       break;
 
+    // ===== Halli Galli =====
+    case 'hg_start':
+      els.resultModal.classList.add('hidden');
+      setActiveView('halligalli');
+      halliGalliUI.renderState(msg.state, state.playerId, state.room?.code);
+      sound.countdownTick(true);
+      break;
+
+    case 'hg_state':
+      if (msg.state?.lastEvent?.kind === 'flip') halliGalliUI.handleFlipSound();
+      halliGalliUI.renderState(msg.state, state.playerId, state.room?.code);
+      break;
+
+    case 'hg_bell_result':
+      halliGalliUI.handleBellResult(msg);
+      break;
+
+    case 'hg_ring_late':
+      showToast(msg.message || '慢了一步！', 'warn', 1600);
+      break;
+
+    // ===== Stuck On Me =====
+    case 'som_start':
+      els.resultModal.classList.add('hidden');
+      stuckOnMeUI.resetForNewMatch();
+      setActiveView('stuckonme');
+      stuckOnMeUI.renderState(msg.state, state.playerId, isHost());
+      sound.countdownTick(true);
+      showToast('已发牌！看看大家头顶是什么吧', 'success', 2200);
+      break;
+
+    case 'som_state':
+      stuckOnMeUI.renderState(msg.state, state.playerId, isHost());
+      break;
+
+    case 'som_guess_result':
+      stuckOnMeUI.handleGuessResult(msg);
+      break;
+
+    // ===== Shared Game Over / Social =====
     case 'game_over':
-      stopLocalTimers();
+      stopAllGameTimers();
       state.room = msg.room;
       els.countdownOverlay.classList.add('hidden');
       sound.victory();
@@ -540,7 +614,7 @@ function handleServerMessage(msg) {
         emoji: msg.emoji,
         label: msg.label,
       });
-      if (els.viewGame.classList.contains('active')) {
+      if (state.room?.status === 'playing') {
         showToast(`${msg.avatar} ${msg.nickname}：${msg.emoji} ${msg.label}`, 'info', 2000);
       }
       break;
@@ -594,11 +668,12 @@ function startLocalTimerTick() {
   state.timerInterval = setInterval(updateTimerDisplay, 250);
 }
 
-function stopLocalTimers() {
+function stopAllGameTimers() {
   clearInterval(state.countdownInterval);
   state.countdownInterval = null;
   clearInterval(state.timerInterval);
   state.timerInterval = null;
+  halliGalliUI.stop();
 }
 
 function updateTimerDisplay() {
@@ -607,37 +682,30 @@ function updateTimerDisplay() {
     els.hudTimer.classList.remove('urgent');
     return;
   }
-  const elapsed = Date.now() - state.timerReceivedAt;
-  const currentMs = Math.max(0, state.timerBaseMs - elapsed);
+  const currentMs = Math.max(0, state.timerBaseMs - (Date.now() - state.timerReceivedAt));
   els.hudTimer.textContent = formatTime(currentMs);
   els.hudTimer.classList.toggle('urgent', currentMs <= 15000 || state.sprintMode);
 }
 
 function handleTileClick(r, c) {
-  if (!state.room || state.room.status !== 'playing') return;
+  if (!state.room || state.room.gameType !== 'lianliankan' || state.room.status !== 'playing') return;
   if (state.room.settings.mode === 'race' && state.myFinished) return;
   if (!state.board || !state.board[r]?.[c]) return;
 
   sound.unlock();
 
-  // Clicking the already selected tile cancels selection
   if (state.selectedTile && state.selectedTile.r === r && state.selectedTile.c === c) {
     state.selectedTile = null;
     boardRenderer.setSelected(null);
-    if (state.room.settings.mode === 'shared') {
-      send({ type: 'select_tile', tile: null });
-    }
+    if (state.room.settings.mode === 'shared') send({ type: 'select_tile', tile: null });
     return;
   }
 
-  // First selection
   if (!state.selectedTile) {
     state.selectedTile = { r, c };
     boardRenderer.setSelected(state.selectedTile);
     sound.select();
-    if (state.room.settings.mode === 'shared') {
-      send({ type: 'select_tile', tile: state.selectedTile });
-    }
+    if (state.room.settings.mode === 'shared') send({ type: 'select_tile', tile: state.selectedTile });
     return;
   }
 
@@ -645,30 +713,18 @@ function handleTileClick(r, c) {
   const prevVal = state.board[prev.r]?.[prev.c];
   const currVal = state.board[r]?.[c];
 
-  // Different tile type -> switch selection smoothly
   if (!prevVal || prevVal !== currVal) {
     sound.select();
     state.selectedTile = { r, c };
     boardRenderer.setSelected(state.selectedTile);
-    if (state.room.settings.mode === 'shared') {
-      send({ type: 'select_tile', tile: state.selectedTile });
-    }
+    if (state.room.settings.mode === 'shared') send({ type: 'select_tile', tile: state.selectedTile });
     return;
   }
 
-  // Same tile type -> ask server to validate & clear
   state.selectedTile = null;
   boardRenderer.setSelected(null);
-  if (state.room.settings.mode === 'shared') {
-    send({ type: 'select_tile', tile: null });
-  }
-  send({
-    type: 'attempt_match',
-    r1: prev.r,
-    c1: prev.c,
-    r2: r,
-    c2: c,
-  });
+  if (state.room.settings.mode === 'shared') send({ type: 'select_tile', tile: null });
+  send({ type: 'attempt_match', r1: prev.r, c1: prev.c, r2: r, c2: c });
 }
 
 function renderLobby() {
@@ -676,11 +732,12 @@ function renderLobby() {
   if (!room) return;
   const amHost = isHost();
   const self = getSelfPlayer();
+  const gType = room.gameType || 'lianliankan';
 
+  els.lobbyGameBadge.textContent = `${room.gameIcon || '🔗'} ${room.gameName || '极速连连看'}`;
   els.lobbyRoomCode.textContent = room.code;
   els.lobbySeatCount.textContent = `${room.players.length} / ${room.maxPlayers} 人`;
 
-  // Render 6 seats
   const slotsHtml = [];
   for (let i = 0; i < room.maxPlayers; i++) {
     const p = room.players[i];
@@ -717,9 +774,20 @@ function renderLobby() {
   }
   els.lobbySlots.innerHTML = slotsHtml.join('');
 
-  // Render settings controls
+  // Toggle game-specific settings panels
   els.settingsRoleHint.textContent = amHost ? '你可以调整设置' : '由房主设置';
-  ['mode', 'boardSize', 'theme', 'timeLimit'].forEach((key) => {
+  els.settingsLlk.classList.toggle('hidden', gType !== 'lianliankan');
+  els.settingsHg.classList.toggle('hidden', gType !== 'halligalli');
+  els.settingsSom.classList.toggle('hidden', gType !== 'stuckonme');
+
+  const segKeys =
+    gType === 'halligalli'
+      ? ['deckSize', 'flipMode']
+      : gType === 'stuckonme'
+        ? ['deck']
+        : ['mode', 'boardSize', 'theme', 'timeLimit'];
+
+  segKeys.forEach((key) => {
     const container = document.getElementById(`setting-${key}`);
     if (!container) return;
     const current = String(room.settings[key]);
@@ -729,34 +797,45 @@ function renderLobby() {
     });
   });
 
-  // Render CTA buttons
+  if (gType === 'stuckonme') {
+    els.somCustomWrap.classList.toggle('hidden', room.settings.deck !== 'custom');
+    if (document.activeElement !== els.inputCustomWords) {
+      els.inputCustomWords.value = room.settings.customWords || '';
+    }
+    els.inputCustomWords.disabled = !amHost;
+  }
+
+  // CTA buttons
+  const minPlayers = room.minPlayers || 1;
+  const connected = room.players.filter((p) => p.connected);
   if (amHost) {
     els.btnReady.classList.add('hidden');
     els.btnStartGame.classList.remove('hidden');
-    const connected = room.players.filter((p) => p.connected);
-    const allReady =
-      connected.length <= 1 || connected.every((p) => p.isHost || p.ready);
-    els.btnStartGame.disabled = !allReady;
-    els.lobbyWaitTip.textContent = allReady
-      ? connected.length === 1
-        ? '可单人开练，也可复制链接叫上最多 5 位朋友！'
-        : '所有玩家已准备，随时开局！'
-      : '还有好友未点击「准备」';
+    const enough = connected.length >= minPlayers;
+    const allReady = connected.length <= 1 || connected.every((p) => p.isHost || p.ready);
+    els.btnStartGame.disabled = !enough || !allReady;
+    if (!enough) {
+      els.lobbyWaitTip.textContent = `至少需要 ${minPlayers} 位玩家才能开局（可复制邀请链接或新开标签页试玩）`;
+    } else if (!allReady) {
+      els.lobbyWaitTip.textContent = '还有好友未点击「准备」';
+    } else if (connected.length === 1) {
+      els.lobbyWaitTip.textContent = '可单人开练，也可复制链接叫上最多 5 位朋友！';
+    } else {
+      els.lobbyWaitTip.textContent = '所有玩家已准备，随时开局！';
+    }
   } else {
     els.btnStartGame.classList.add('hidden');
     els.btnReady.classList.remove('hidden');
     const ready = Boolean(self?.ready);
     els.btnReady.textContent = ready ? '取消准备' : '✋ 准备就绪';
     els.btnReady.className = ready ? 'btn btn-ghost btn-lg' : 'btn btn-secondary btn-lg';
-    els.lobbyWaitTip.textContent = ready
-      ? '已准备，等待房主开始游戏…'
-      : '点击准备后，房主即可开始对局';
+    els.lobbyWaitTip.textContent = ready ? '已准备，等待房主开始游戏…' : '点击准备后，房主即可开始对局';
   }
 }
 
 function updateGameHud() {
   const room = state.room;
-  if (!room) return;
+  if (!room || room.gameType !== 'lianliankan') return;
   const isRace = room.settings.mode === 'race';
   const self = getSelfPlayer();
 
@@ -771,8 +850,7 @@ function updateGameHud() {
   if (isRace) {
     els.btnShuffle.classList.remove('hidden');
     els.shuffleCount.textContent = String(state.shufflesLeft);
-    els.btnShuffle.disabled =
-      state.shufflesLeft <= 0 || state.myFinished || room.status !== 'playing';
+    els.btnShuffle.disabled = state.shufflesLeft <= 0 || state.myFinished || room.status !== 'playing';
   } else {
     els.btnShuffle.classList.add('hidden');
   }
@@ -780,7 +858,7 @@ function updateGameHud() {
 
 function renderScoreboard() {
   const room = state.room;
-  if (!room) return;
+  if (!room || room.gameType !== 'lianliankan') return;
   const isRace = room.settings.mode === 'race';
   const sorted = room.players.slice();
 
@@ -836,11 +914,15 @@ function renderScoreboard() {
 }
 
 function showResultModal(data) {
+  const gType = data.gameType || state.room?.gameType || 'lianliankan';
   const reasonMap = {
     cleared: '棋盘已全部清空！',
     all_finished: '所有玩家均已完成清盘！',
     timeout: '时间到，比赛结束！',
     sprint_ended: '冲刺倒计时结束！',
+    last_standing: '决出最后赢家！',
+    all_solved: '本轮猜牌已全部完成！',
+    revealed: '房主已提前揭晓全部头牌！',
   };
   els.resultReason.textContent = reasonMap[data.reason] || '本局比赛已结束';
 
@@ -849,40 +931,74 @@ function showResultModal(data) {
   const medals = ['🥇', '🥈', '🥉'];
 
   els.resultPodium.innerHTML = top3
-    .map(
-      (p, i) => `
-      <div class="podium-card podium-${i + 1}">
-        <div class="podium-medal">${medals[i]}</div>
-        <div class="podium-avatar">${escapeHtml(p.avatar)}</div>
-        <div class="podium-name">${escapeHtml(p.nickname)}</div>
-        <div class="podium-score">${p.score} 分</div>
-      </div>
-    `,
-    )
-    .join('');
-
-  els.resultTableBody.innerHTML = rankings
-    .map((p) => {
-      const status = p.finishRank
-        ? `完赛 (${formatDuration(p.finishTimeMs)})`
-        : data.mode === 'race'
-          ? `剩 ${p.remainingPairs} 对`
-          : '已结束';
+    .map((p, i) => {
+      const sub =
+        gType === 'halligalli'
+          ? `${p.totalCards} 张牌`
+          : gType === 'stuckonme'
+            ? p.secretCard?.name || '-'
+            : `${p.score} 分`;
       return `
-        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
-          <td><strong>#${p.rank}</strong></td>
-          <td>
-            <span class="color-dot" style="background:${p.color}"></span>
-            ${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}
-          </td>
-          <td><strong>${p.score}</strong></td>
-          <td>${p.pairsCleared}</td>
-          <td>×${p.maxCombo || 0}</td>
-          <td>${status}</td>
-        </tr>
+        <div class="podium-card podium-${i + 1}">
+          <div class="podium-medal">${medals[i]}</div>
+          <div class="podium-avatar">${escapeHtml(p.avatar)}</div>
+          <div class="podium-name">${escapeHtml(p.nickname)}</div>
+          <div class="podium-score">${escapeHtml(sub)}</div>
+        </div>
       `;
     })
     .join('');
+
+  if (gType === 'halligalli') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>剩余牌数</th><th>拍对</th><th>拍错</th><th>状态</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.totalCards}</strong></td>
+          <td>${p.bellsWon}</td>
+          <td>${p.bellsWrong}</td>
+          <td>${p.eliminated ? '出局' : '存活'}</td>
+        </tr>`,
+      )
+      .join('');
+  } else if (gType === 'stuckonme') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>头牌身份</th><th>猜错</th><th>状态</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${escapeHtml(p.secretCard?.name || '-')}</strong></td>
+          <td>${p.wrongGuesses}</td>
+          <td>${p.solved ? `第 ${p.solveRank} 名猜中` : '揭晓'}</td>
+        </tr>`,
+      )
+      .join('');
+  } else {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>得分</th><th>消除对数</th><th>最高连击</th><th>状态</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map((p) => {
+        const status = p.finishRank
+          ? `完赛 (${formatDuration(p.finishTimeMs)})`
+          : data.mode === 'race'
+            ? `剩 ${p.remainingPairs} 对`
+            : '已结束';
+        return `
+          <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+            <td><strong>#${p.rank}</strong></td>
+            <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+            <td><strong>${p.score}</strong></td>
+            <td>${p.pairsCleared}</td>
+            <td>×${p.maxCombo || 0}</td>
+            <td>${status}</td>
+          </tr>`;
+      })
+      .join('');
+  }
 
   const amHost = isHost();
   els.btnReturnLobby.classList.toggle('hidden', !amHost);
@@ -904,15 +1020,13 @@ function renderChatLists() {
           <div class="chat-item">
             <span class="chat-author" style="color:${item.color}">${escapeHtml(item.avatar)} ${escapeHtml(item.nickname)}</span>
             <span class="chat-reaction">${item.emoji} ${escapeHtml(item.label)}</span>
-          </div>
-        `;
+          </div>`;
       }
       return `
         <div class="chat-item">
           <span class="chat-author" style="color:${item.color}">${escapeHtml(item.avatar)} ${escapeHtml(item.nickname)}:</span>
           <span>${escapeHtml(item.text)}</span>
-        </div>
-      `;
+        </div>`;
     })
     .join('');
 
@@ -925,8 +1039,7 @@ function renderChatLists() {
 
 function renderReactionBars() {
   const html = REACTIONS.map(
-    (r) =>
-      `<button type="button" class="reaction-btn" data-emoji="${r.emoji}">${r.emoji} ${r.label}</button>`,
+    (r) => `<button type="button" class="reaction-btn" data-emoji="${r.emoji}">${r.emoji} ${r.label}</button>`,
   ).join('');
   els.lobbyReactions.innerHTML = html;
   els.gameReactions.innerHTML = html;
@@ -954,13 +1067,9 @@ function saveProfile() {
 }
 
 function bindEvents() {
-  // Restore profile
-  const savedName = localStorage.getItem(NICKNAME_KEY) || '';
-  const savedAvatar = localStorage.getItem(AVATAR_KEY) || '🦊';
-  els.inputNickname.value = savedName;
-  selectAvatar(savedAvatar);
+  els.inputNickname.value = localStorage.getItem(NICKNAME_KEY) || '';
+  selectAvatar(localStorage.getItem(AVATAR_KEY) || '🦊');
 
-  // Prefill room code from URL query (?room=XXXX)
   const params = new URLSearchParams(location.search);
   const urlRoom = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   if (urlRoom) {
@@ -968,7 +1077,6 @@ function bindEvents() {
     els.inputNickname.focus();
   }
 
-  // Avatar selection
   els.avatarPicker.addEventListener('click', (e) => {
     const btn = e.target.closest('.avatar-btn');
     if (!btn) return;
@@ -978,15 +1086,22 @@ function bindEvents() {
     sound.select();
   });
 
-  // Create room
-  els.btnCreateRoom.addEventListener('click', () => {
-    sound.unlock();
-    const { nickname, avatar } = saveProfile();
-    const payload = { type: 'create_room', nickname, avatar };
-    if (!send(payload)) {
-      state.pendingAction = payload;
-      showToast('正在连接服务器，请稍候…', 'warn');
-    }
+  // Create room per game card
+  document.querySelectorAll('[data-create-game]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      const { nickname, avatar } = saveProfile();
+      const payload = {
+        type: 'create_room',
+        gameType: btn.dataset.createGame,
+        nickname,
+        avatar,
+      };
+      if (!send(payload)) {
+        state.pendingAction = payload;
+        showToast('正在连接服务器，请稍候…', 'warn');
+      }
+    });
   });
 
   // Join room
@@ -1021,8 +1136,8 @@ function bindEvents() {
     }
   });
 
-  // Settings segmented buttons
-  ['mode', 'boardSize', 'theme', 'timeLimit'].forEach((key) => {
+  // Segmented settings for all 3 games
+  ['mode', 'boardSize', 'theme', 'timeLimit', 'deckSize', 'flipMode', 'deck'].forEach((key) => {
     const container = document.getElementById(`setting-${key}`);
     container?.addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
@@ -1032,7 +1147,18 @@ function bindEvents() {
     });
   });
 
-  // Ready / Start
+  // Custom words input sync (debounced)
+  els.inputCustomWords.addEventListener('input', () => {
+    if (!isHost()) return;
+    clearTimeout(state.customWordsTimer);
+    state.customWordsTimer = setTimeout(() => {
+      send({
+        type: 'update_settings',
+        settings: { customWords: els.inputCustomWords.value },
+      });
+    }, 280);
+  });
+
   els.btnReady.addEventListener('click', () => {
     sound.unlock();
     send({ type: 'toggle_ready' });
@@ -1040,10 +1166,15 @@ function bindEvents() {
 
   els.btnStartGame.addEventListener('click', () => {
     sound.unlock();
+    if (state.room?.gameType === 'stuckonme' && state.room.settings.deck === 'custom') {
+      send({
+        type: 'update_settings',
+        settings: { customWords: els.inputCustomWords.value },
+      });
+    }
     send({ type: 'start_game' });
   });
 
-  // Hint / Shuffle
   els.btnHint.addEventListener('click', () => {
     sound.unlock();
     send({ type: 'request_hint' });
@@ -1054,32 +1185,13 @@ function bindEvents() {
     send({ type: 'request_shuffle' });
   });
 
-  // Mute toggles
-  const toggleSound = () => {
-    sound.toggleMute();
-    updateSoundButtons();
-    showToast(sound.isMuted() ? '已关闭音效' : '已开启音效', 'info', 1400);
-  };
   els.btnSoundLobby.addEventListener('click', toggleSound);
   els.btnSoundGame.addEventListener('click', toggleSound);
+  els.btnLeaveLobby.addEventListener('click', () => send({ type: 'leave_room' }));
+  els.btnLeaveGame.addEventListener('click', leaveWithConfirm);
+  els.btnResultLeave.addEventListener('click', () => send({ type: 'leave_room' }));
+  els.btnReturnLobby.addEventListener('click', () => send({ type: 'return_to_lobby' }));
 
-  // Leave room
-  const leave = () => send({ type: 'leave_room' });
-  els.btnLeaveLobby.addEventListener('click', leave);
-  els.btnLeaveGame.addEventListener('click', () => {
-    if (state.room?.status === 'playing') {
-      if (!confirm('对局正在进行中，确定要退出房间吗？')) return;
-    }
-    leave();
-  });
-  els.btnResultLeave.addEventListener('click', leave);
-
-  // Return to lobby from result modal
-  els.btnReturnLobby.addEventListener('click', () => {
-    send({ type: 'return_to_lobby' });
-  });
-
-  // Chat forms
   [
     [els.formLobbyChat, els.inputLobbyChat],
     [els.formGameChat, els.inputGameChat],
@@ -1093,22 +1205,18 @@ function bindEvents() {
     });
   });
 
-  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (!els.viewGame.classList.contains('active')) return;
-    if (document.activeElement?.tagName === 'INPUT') return;
+    if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
     if (e.key === 'Escape' && state.selectedTile) {
       state.selectedTile = null;
       boardRenderer.setSelected(null);
-      if (state.room?.settings.mode === 'shared') {
-        send({ type: 'select_tile', tile: null });
-      }
+      if (state.room?.settings.mode === 'shared') send({ type: 'select_tile', tile: null });
     } else if ((e.key === 'h' || e.key === 'H') && !els.btnHint.disabled) {
       send({ type: 'request_hint' });
     }
   });
 
-  // Clean input formatting for room code
   els.inputRoomCode.addEventListener('input', () => {
     els.inputRoomCode.value = els.inputRoomCode.value
       .toUpperCase()
@@ -1117,7 +1225,6 @@ function bindEvents() {
   });
 }
 
-// Boot
 renderReactionBars();
 updateSoundButtons();
 bindEvents();

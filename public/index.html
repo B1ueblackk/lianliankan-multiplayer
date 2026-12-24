@@ -3,22 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>联机连连看 · 最多 6 人好友对战</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23FF5A5F'/><text x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-size='36'>🔗</text></svg>" />
-  <link rel="stylesheet" href="/css/style.css?v=2" />
+  <title>聚会游乐场 · 最多 6 人好友联机小游戏</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23FF5A5F'/><text x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-size='36'>🎮</text></svg>" />
+  <link rel="stylesheet" href="/css/style.css?v=3" />
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- Home / Entry View -->
+  <!-- Home / Party Arcade Hub -->
   <main id="view-home" class="view view-home active">
-    <div class="home-shell">
-      <section class="hero-card">
-        <div class="brand-badge">🎉 支持 1–6 人实时联机</div>
-        <h1 class="hero-title">联机连连看</h1>
-        <p class="hero-subtitle">建房甩链接给朋友，开黑同屏抢消或同图竞速，看谁手速更快！</p>
+    <div class="hub-shell">
+      <header class="hub-hero">
+        <div class="brand-badge">🎉 手机 &amp; 电脑即开即玩 · 最多 6 人联机</div>
+        <h1 class="hero-title">聚会游乐场</h1>
+        <p class="hero-subtitle">挑一款小游戏创建房间，把链接甩给朋友一起开黑！</p>
+      </header>
 
-        <div class="form-group">
+      <section class="profile-strip">
+        <div class="profile-field">
           <label for="input-nickname" class="field-label">你的昵称</label>
           <input
             id="input-nickname"
@@ -30,7 +32,7 @@
           />
         </div>
 
-        <div class="form-group">
+        <div class="profile-avatars">
           <span class="field-label">选择头像</span>
           <div id="avatar-picker" class="avatar-picker" role="radiogroup" aria-label="选择头像">
             <button type="button" class="avatar-btn selected" data-avatar="🦊">🦊</button>
@@ -41,50 +43,70 @@
             <button type="button" class="avatar-btn" data-avatar="🐶">🐶</button>
           </div>
         </div>
-
-        <div class="home-actions">
-          <button id="btn-create-room" type="button" class="btn btn-primary btn-lg">
-            ✨ 创建房间
-          </button>
-
-          <div class="divider-row"><span>或者输入房间号加入</span></div>
-
-          <form id="form-join-room" class="join-row">
-            <input
-              id="input-room-code"
-              type="text"
-              class="text-input room-code-input"
-              maxlength="4"
-              placeholder="房间号"
-              autocapitalize="characters"
-              autocomplete="off"
-            />
-            <button id="btn-join-room" type="submit" class="btn btn-secondary btn-lg">
-              加入房间
-            </button>
-          </form>
-        </div>
-
-        <p id="conn-status" class="conn-status">正在连接服务器…</p>
       </section>
 
-      <aside class="rules-grid">
-        <div class="rule-card">
-          <div class="rule-icon">⚔️</div>
-          <h3>同屏抢消</h3>
-          <p>最多 6 人共享一张棋盘，先连先得，还能看到队友的选中框与专属光束。</p>
+      <form id="form-join-room" class="quick-join-card">
+        <div class="quick-join-label">已有房间号？直接加入</div>
+        <div class="join-row">
+          <input
+            id="input-room-code"
+            type="text"
+            class="text-input room-code-input"
+            maxlength="4"
+            placeholder="输入 4 位房号"
+            autocapitalize="characters"
+            autocomplete="off"
+          />
+          <button id="btn-join-room" type="submit" class="btn btn-secondary">
+            加入房间
+          </button>
         </div>
-        <div class="rule-card">
-          <div class="rule-icon">🏁</div>
-          <h3>同图竞速</h3>
-          <p>相同棋盘种子各自开冲，首位清盘触发 15 秒冲刺倒计时，实时比拼进度。</p>
-        </div>
-        <div class="rule-card">
-          <div class="rule-icon">🔗</div>
-          <h3>零门槛邀请</h3>
-          <p>一键复制带房间号的链接发给好友，手机与电脑打开浏览器即玩。</p>
-        </div>
-      </aside>
+        <p id="conn-status" class="conn-status">正在连接服务器…</p>
+      </form>
+
+      <section class="arcade-grid">
+        <article class="game-card">
+          <div class="game-cover-wrap">
+            <img src="/assets/covers/lianliankan.svg" alt="极速连连看" class="game-cover" />
+            <span class="game-tag tag-coral">1–6 人</span>
+          </div>
+          <div class="game-card-body">
+            <h3>🔗 极速连连看</h3>
+            <p>支持同屏抢消 &amp; 同图竞速，手机竖屏自动放大棋盘，手速连击冲第一！</p>
+            <button type="button" class="btn btn-primary btn-block" data-create-game="lianliankan">
+              ✨ 创建房间
+            </button>
+          </div>
+        </article>
+
+        <article class="game-card">
+          <div class="game-cover-wrap">
+            <img src="/assets/covers/halligalli.svg" alt="德国心脏病" class="game-cover" />
+            <span class="game-tag tag-green">2–6 人</span>
+          </div>
+          <div class="game-card-body">
+            <h3>🔔 德国心脏病</h3>
+            <p>轮流翻开水果牌，任意一种水果总数正好凑满 5 个，立刻拍响中间金铃！</p>
+            <button type="button" class="btn btn-primary btn-block" data-create-game="halligalli">
+              ✨ 创建房间
+            </button>
+          </div>
+        </article>
+
+        <article class="game-card">
+          <div class="game-cover-wrap">
+            <img src="/assets/covers/stuckonme.svg" alt="猜猜我是谁" class="game-cover" />
+            <span class="game-tag tag-blue">2–6 人</span>
+          </div>
+          <div class="game-card-body">
+            <h3>🃏 猜猜我是谁</h3>
+            <p>每人头顶一张牌却看不见自己，轮流向下一家提问并在面前牌堆排除推理！</p>
+            <button type="button" class="btn btn-primary btn-block" data-create-game="stuckonme">
+              ✨ 创建房间
+            </button>
+          </div>
+        </article>
+      </section>
     </div>
   </main>
 
@@ -93,6 +115,7 @@
     <div class="lobby-shell">
       <header class="lobby-header">
         <div class="room-code-card">
+          <span id="lobby-game-badge" class="mode-badge">🔗 极速连连看</span>
           <span class="room-code-label">房间号</span>
           <strong id="lobby-room-code" class="room-code-value">----</strong>
           <button id="btn-copy-invite" type="button" class="btn btn-accent btn-sm">
@@ -136,39 +159,94 @@
               <span id="settings-role-hint" class="panel-hint">房主可调整</span>
             </div>
 
-            <div class="setting-row">
-              <label class="setting-label">玩法模式</label>
-              <div id="setting-mode" class="segmented">
-                <button type="button" class="seg-btn" data-value="shared">⚔️ 同屏抢消</button>
-                <button type="button" class="seg-btn" data-value="race">🏁 同图竞速</button>
+            <!-- Lianliankan settings -->
+            <div id="settings-lianliankan" class="game-settings-group">
+              <div class="setting-row">
+                <label class="setting-label">玩法模式</label>
+                <div id="setting-mode" class="segmented">
+                  <button type="button" class="seg-btn" data-value="shared">⚔️ 同屏抢消</button>
+                  <button type="button" class="seg-btn" data-value="race">🏁 同图竞速</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label class="setting-label">棋盘大小</label>
+                <div id="setting-boardSize" class="segmented segmented-3">
+                  <button type="button" class="seg-btn" data-value="small">极速<br /><small>6×10</small></button>
+                  <button type="button" class="seg-btn" data-value="medium">标准<br /><small>8×12</small></button>
+                  <button type="button" class="seg-btn" data-value="large">混战<br /><small>10×14</small></button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label class="setting-label">图案主题</label>
+                <div id="setting-theme" class="segmented segmented-3">
+                  <button type="button" class="seg-btn" data-value="fruits">🍎 水果</button>
+                  <button type="button" class="seg-btn" data-value="animals">🦊 动物</button>
+                  <button type="button" class="seg-btn" data-value="mahjong">💎 百宝</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label class="setting-label">对局限时</label>
+                <div id="setting-timeLimit" class="segmented segmented-4">
+                  <button type="button" class="seg-btn" data-value="90">90秒</button>
+                  <button type="button" class="seg-btn" data-value="150">150秒</button>
+                  <button type="button" class="seg-btn" data-value="240">240秒</button>
+                  <button type="button" class="seg-btn" data-value="0">不限</button>
+                </div>
               </div>
             </div>
 
-            <div class="setting-row">
-              <label class="setting-label">棋盘大小</label>
-              <div id="setting-boardSize" class="segmented segmented-3">
-                <button type="button" class="seg-btn" data-value="small">极速<br /><small>6×10</small></button>
-                <button type="button" class="seg-btn" data-value="medium">标准<br /><small>8×12</small></button>
-                <button type="button" class="seg-btn" data-value="large">混战<br /><small>10×14</small></button>
+            <!-- Halli Galli settings -->
+            <div id="settings-halligalli" class="game-settings-group hidden">
+              <div class="setting-row">
+                <label class="setting-label">牌堆数量</label>
+                <div id="setting-deckSize" class="segmented">
+                  <button type="button" class="seg-btn" data-value="standard">标准 56 张<br /><small>适合 2–4 人</small></button>
+                  <button type="button" class="seg-btn" data-value="double">双副 112 张<br /><small>适合 4–6 人</small></button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label class="setting-label">翻牌节奏</label>
+                <div id="setting-flipMode" class="segmented segmented-3">
+                  <button type="button" class="seg-btn" data-value="auto5">5秒自动</button>
+                  <button type="button" class="seg-btn" data-value="auto3">3秒极速</button>
+                  <button type="button" class="seg-btn" data-value="manual">纯手动</button>
+                </div>
+              </div>
+
+              <div class="rules-hint-box">
+                <strong>规则速览：</strong>轮流翻开水果牌，只要全桌正面朝上的任意一种水果总数<strong>正好等于 5</strong>，立刻抢拍金铃收走全场牌！拍错赔给每位存活玩家 1 张牌，手牌归零出局。
               </div>
             </div>
 
-            <div class="setting-row">
-              <label class="setting-label">图案主题</label>
-              <div id="setting-theme" class="segmented segmented-3">
-                <button type="button" class="seg-btn" data-value="fruits">🍎 水果</button>
-                <button type="button" class="seg-btn" data-value="animals">🦊 动物</button>
-                <button type="button" class="seg-btn" data-value="mahjong">💎 百宝</button>
+            <!-- Stuck On Me settings -->
+            <div id="settings-stuckonme" class="game-settings-group hidden">
+              <div class="setting-row">
+                <label class="setting-label">选择牌库</label>
+                <div id="setting-deck" class="segmented">
+                  <button type="button" class="seg-btn" data-value="animals">🐾 可爱动物</button>
+                  <button type="button" class="seg-btn" data-value="foods">🍔 美食派对</button>
+                  <button type="button" class="seg-btn" data-value="roles">🎭 职业角色</button>
+                  <button type="button" class="seg-btn" data-value="custom">✏️ 自定义词库</button>
+                </div>
               </div>
-            </div>
 
-            <div class="setting-row">
-              <label class="setting-label">对局限时</label>
-              <div id="setting-timeLimit" class="segmented segmented-4">
-                <button type="button" class="seg-btn" data-value="90">90秒</button>
-                <button type="button" class="seg-btn" data-value="150">150秒</button>
-                <button type="button" class="seg-btn" data-value="240">240秒</button>
-                <button type="button" class="seg-btn" data-value="0">不限</button>
+              <div id="som-custom-words-wrap" class="setting-row hidden">
+                <label for="input-custom-words" class="setting-label">自定义词语（逗号或换行分隔，6–30 个）</label>
+                <textarea
+                  id="input-custom-words"
+                  class="text-input custom-words-input"
+                  rows="4"
+                  maxlength="800"
+                  placeholder="例如：孙悟空, 柯南, 哈利波特, 小明, 奶茶, 老板..."
+                ></textarea>
+              </div>
+
+              <div class="rules-hint-box">
+                <strong>规则速览：</strong>每人头顶一张牌却看不到自己，只能看到其他人的头牌。每轮问下家 1 个问题（支持文字问答或语音过麦），在自己面前牌堆排除不可能的选项，猜中依次得名次！
               </div>
             </div>
 
@@ -183,7 +261,7 @@
     </div>
   </section>
 
-  <!-- Game Arena View -->
+  <!-- Lianliankan Arena View -->
   <section id="view-game" class="view view-game">
     <header class="game-hud">
       <div class="hud-left">
@@ -251,7 +329,13 @@
     </div>
   </section>
 
-  <!-- Result Modal -->
+  <!-- Halli Galli Arena View -->
+  <section id="view-halligalli" class="view view-halligalli"></section>
+
+  <!-- Stuck On Me Arena View -->
+  <section id="view-stuckonme" class="view view-stuckonme"></section>
+
+  <!-- Unified Result Modal -->
   <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
     <div class="modal-card">
       <div class="result-head">
@@ -264,16 +348,7 @@
 
       <div class="ranking-table-wrap">
         <table class="ranking-table">
-          <thead>
-            <tr>
-              <th>名次</th>
-              <th>玩家</th>
-              <th>得分</th>
-              <th>消除对数</th>
-              <th>最高连击</th>
-              <th>状态</th>
-            </tr>
-          </thead>
+          <thead id="result-table-head"></thead>
           <tbody id="result-table-body"></tbody>
         </table>
       </div>
@@ -288,6 +363,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/app.js?v=2"></script>
+  <script type="module" src="/js/app.js?v=3"></script>
 </body>
 </html>

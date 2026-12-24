@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#FFF1E6"/>
+      <stop offset="100%" stop-color="#FFD4B3"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="34" fill="url(#g)"/>
+  <circle cx="44" cy="48" r="10" fill="#FFFFFF" opacity="0.45"/>
+  <circle cx="212" cy="56" r="7" fill="#FFFFFF" opacity="0.4"/>
+  <circle cx="204" cy="212" r="12" fill="#FFFFFF" opacity="0.35"/>
+  <ellipse cx="128" cy="214" rx="58" ry="12" fill="#000000" opacity="0.08"/>
+  
+    <polygon points="62,126 56,42 116,84" fill="#F26B2E" stroke="#5C2812" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="194,126 200,42 140,84" fill="#F26B2E" stroke="#5C2812" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="70,108 66,62 104,88" fill="#FFF4E8"/>
+    <polygon points="186,108 190,62 152,88" fill="#FFF4E8"/>
+    <path d="M56 138 Q62 84 128 84 Q194 84 200 138 Q186 184 128 206 Q70 184 56 138 Z" fill="#F26B2E" stroke="#5C2812" stroke-width="4"/>
+    <path d="M56 138 Q92 128 128 168 Q164 128 200 138 Q186 184 128 206 Q70 184 56 138 Z" fill="#FFF9F2"/>
+    
+  <circle cx="98" cy="134" r="8" fill="#2B2422"/>
+  <circle cx="95" cy="131" r="2.8" fill="#FFFFFF"/>
+  <circle cx="158" cy="134" r="8" fill="#2B2422"/>
+  <circle cx="155" cy="131" r="2.8" fill="#FFFFFF"/>
+    
+  <ellipse cx="82" cy="156" rx="10" ry="6.5" fill="#FF9EB5" opacity="0.58"/>
+  <ellipse cx="174" cy="156" rx="10" ry="6.5" fill="#FF9EB5" opacity="0.58"/>
+    <circle cx="128" cy="176" r="10" fill="#2B2220"/>
+    <circle cx="125" cy="173" r="3" fill="#FFFFFF" opacity="0.6"/>
+  
+</svg>

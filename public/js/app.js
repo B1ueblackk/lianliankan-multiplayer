@@ -1,8 +1,8 @@
-import { BoardRenderer } from './boardRenderer.js?v=4';
-import { DrawGuessUI } from './games/drawGuessUI.js?v=4';
-import { HalliGalliUI } from './games/halliGalliUI.js?v=4';
-import { StuckOnMeUI } from './games/stuckOnMeUI.js?v=4';
-import { SoundFX } from './sound.js?v=4';
+import { BoardRenderer } from './boardRenderer.js?v=5';
+import { DrawGuessUI } from './games/drawGuessUI.js?v=5';
+import { HalliGalliUI } from './games/halliGalliUI.js?v=5';
+import { StuckOnMeUI } from './games/stuckOnMeUI.js?v=5';
+import { SoundFX } from './sound.js?v=5';
 
 const REACTIONS = [
   { emoji: '🔥', label: '太快了' },
@@ -503,21 +503,7 @@ function handleServerMessage(msg) {
         if (msg.combo >= 2) {
           els.hudCombo.textContent = `连击 ×${msg.combo}`;
           els.hudCombo.classList.remove('hidden');
-        } else if (gType === 'drawguess') {
-    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
-    els.resultTableBody.innerHTML = rankings
-      .map(
-        (p) => `
-        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
-          <td><strong>#${p.rank}</strong></td>
-          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
-          <td><strong>${p.score}</strong></td>
-          <td>${p.guessedCount}</td>
-          <td>${p.drawnCorrectCount}</td>
-        </tr>`,
-      )
-      .join('');
-  } else {
+        } else {
           els.hudCombo.classList.add('hidden');
         }
       }
@@ -824,21 +810,7 @@ function renderLobby() {
           <div class="slot-badges">${badges.join('')}</div>
         </div>
       `);
-    } else if (gType === 'drawguess') {
-    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
-    els.resultTableBody.innerHTML = rankings
-      .map(
-        (p) => `
-        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
-          <td><strong>#${p.rank}</strong></td>
-          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
-          <td><strong>${p.score}</strong></td>
-          <td>${p.guessedCount}</td>
-          <td>${p.drawnCorrectCount}</td>
-        </tr>`,
-      )
-      .join('');
-  } else {
+    } else {
       slotsHtml.push(`
         <div class="slot-card slot-empty">
           <div style="font-size:22px;opacity:0.4">＋</div>
@@ -905,37 +877,9 @@ function renderLobby() {
       els.lobbyWaitTip.textContent = '还有好友未点击「准备」';
     } else if (connected.length === 1) {
       els.lobbyWaitTip.textContent = '可单人开练，也可复制链接叫上最多 5 位朋友！';
-    } else if (gType === 'drawguess') {
-    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
-    els.resultTableBody.innerHTML = rankings
-      .map(
-        (p) => `
-        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
-          <td><strong>#${p.rank}</strong></td>
-          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
-          <td><strong>${p.score}</strong></td>
-          <td>${p.guessedCount}</td>
-          <td>${p.drawnCorrectCount}</td>
-        </tr>`,
-      )
-      .join('');
-  } else {
+    } else {
       els.lobbyWaitTip.textContent = '所有玩家已准备，随时开局！';
     }
-  } else if (gType === 'drawguess') {
-    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
-    els.resultTableBody.innerHTML = rankings
-      .map(
-        (p) => `
-        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
-          <td><strong>#${p.rank}</strong></td>
-          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
-          <td><strong>${p.score}</strong></td>
-          <td>${p.guessedCount}</td>
-          <td>${p.drawnCorrectCount}</td>
-        </tr>`,
-      )
-      .join('');
   } else {
     els.btnStartGame.classList.add('hidden');
     els.btnReady.classList.remove('hidden');
@@ -964,20 +908,6 @@ function updateGameHud() {
     els.btnShuffle.classList.remove('hidden');
     els.shuffleCount.textContent = String(state.shufflesLeft);
     els.btnShuffle.disabled = state.shufflesLeft <= 0 || state.myFinished || room.status !== 'playing';
-  } else if (gType === 'drawguess') {
-    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
-    els.resultTableBody.innerHTML = rankings
-      .map(
-        (p) => `
-        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
-          <td><strong>#${p.rank}</strong></td>
-          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
-          <td><strong>${p.score}</strong></td>
-          <td>${p.guessedCount}</td>
-          <td>${p.drawnCorrectCount}</td>
-        </tr>`,
-      )
-      .join('');
   } else {
     els.btnShuffle.classList.add('hidden');
   }
@@ -998,20 +928,6 @@ function renderScoreboard() {
       if (b.pairsCleared !== a.pairsCleared) return b.pairsCleared - a.pairsCleared;
       return b.score - a.score;
     });
-  } else if (gType === 'drawguess') {
-    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
-    els.resultTableBody.innerHTML = rankings
-      .map(
-        (p) => `
-        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
-          <td><strong>#${p.rank}</strong></td>
-          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
-          <td><strong>${p.score}</strong></td>
-          <td>${p.guessedCount}</td>
-          <td>${p.drawnCorrectCount}</td>
-        </tr>`,
-      )
-      .join('');
   } else {
     sorted.sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>聚会游乐场 · 最多 6 人好友联机小游戏</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23FF5A5F'/><text x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-size='36'>🎮</text></svg>" />
-  <link rel="stylesheet" href="/css/style.css?v=3" />
+  <link rel="stylesheet" href="/css/style.css?v=4" />
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -102,6 +102,20 @@
             <h3>🃏 猜猜我是谁</h3>
             <p>每人头顶一张牌却看不见自己，轮流向下一家提问并在面前牌堆排除推理！</p>
             <button type="button" class="btn btn-primary btn-block" data-create-game="stuckonme">
+              ✨ 创建房间
+            </button>
+          </div>
+        </article>
+
+        <article class="game-card">
+          <div class="game-cover-wrap">
+            <img src="/assets/covers/drawguess.svg" alt="你画我猜" class="game-cover" />
+            <span class="game-tag tag-amber">2–6 人</span>
+          </div>
+          <div class="game-card-body">
+            <h3>🎨 你画我猜</h3>
+            <p>手机手指就能画，一人选词作画大家实时抢猜，越快猜中得分越高！</p>
+            <button type="button" class="btn btn-primary btn-block" data-create-game="drawguess">
               ✨ 创建房间
             </button>
           </div>
@@ -250,6 +264,48 @@
               </div>
             </div>
 
+            <!-- Draw & Guess settings -->
+            <div id="settings-drawguess" class="game-settings-group hidden">
+              <div class="setting-row">
+                <label class="setting-label">题目词库</label>
+                <div id="setting-category" class="segmented segmented-3">
+                  <button type="button" class="seg-btn" data-value="mixed">🎲 综合</button>
+                  <button type="button" class="seg-btn" data-value="animals">🐾 自然</button>
+                  <button type="button" class="seg-btn" data-value="daily">🍔 日常</button>
+                  <button type="button" class="seg-btn" data-value="actions">🎭 动作</button>
+                  <button type="button" class="seg-btn" data-value="custom">✏️ 自定义</button>
+                </div>
+              </div>
+
+              <div id="dg-custom-words-wrap" class="setting-row hidden">
+                <label for="input-dg-custom-words" class="setting-label">自定义题目（逗号或换行分隔，4–60 个）</label>
+                <textarea
+                  id="input-dg-custom-words"
+                  class="text-input custom-words-input"
+                  rows="3"
+                  maxlength="1000"
+                  placeholder="例如：熊猫, 火锅, 吹风机, 打篮球, 孙悟空..."
+                ></textarea>
+              </div>
+
+              <div class="setting-row">
+                <label class="setting-label">每轮作画时间</label>
+                <div id="setting-drawTime" class="segmented segmented-3">
+                  <button type="button" class="seg-btn" data-value="60">60秒</button>
+                  <button type="button" class="seg-btn" data-value="75">75秒</button>
+                  <button type="button" class="seg-btn" data-value="90">90秒</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label class="setting-label">每人画几轮</label>
+                <div id="setting-roundsPerPlayer" class="segmented">
+                  <button type="button" class="seg-btn" data-value="1">每人 1 轮</button>
+                  <button type="button" class="seg-btn" data-value="2">每人 2 轮</button>
+                </div>
+              </div>
+            </div>
+
             <div class="lobby-cta">
               <button id="btn-ready" type="button" class="btn btn-secondary btn-lg hidden">准备</button>
               <button id="btn-start-game" type="button" class="btn btn-primary btn-lg hidden">🚀 开始游戏</button>
@@ -335,6 +391,9 @@
   <!-- Stuck On Me Arena View -->
   <section id="view-stuckonme" class="view view-stuckonme"></section>
 
+  <!-- Draw & Guess Arena View -->
+  <section id="view-drawguess" class="view view-drawguess"></section>
+
   <!-- Unified Result Modal -->
   <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
     <div class="modal-card">
@@ -363,6 +422,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/app.js?v=3"></script>
+  <script type="module" src="/js/app.js?v=4"></script>
 </body>
 </html>

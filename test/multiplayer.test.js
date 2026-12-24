@@ -91,6 +91,10 @@ test('HTTP server serves static assets, health endpoint, and blocks path travers
     assert.equal(cardRes.status, 200);
     assert.match(cardRes.headers.get('content-type') || '', /image\/svg\+xml/);
 
+    const dgCoverRes = await fetch(`${baseUrl}/assets/covers/drawguess.svg`);
+    assert.equal(dgCoverRes.status, 200);
+    assert.match(dgCoverRes.headers.get('content-type') || '', /image\/svg\+xml/);
+
     const cssRes = await fetch(`${baseUrl}/css/style.css`);
     assert.equal(cssRes.status, 200);
     assert.match(cssRes.headers.get('content-type') || '', /text\/css/);
@@ -405,6 +409,84 @@ test('Stuck On Me enforces secret card privacy over real WebSockets and finishes
     assert.equal(over.rankings.length, 3);
     assert.equal(over.rankings[0].id, w1.playerId);
     assert.equal(over.rankings[1].id, w2.playerId);
+  } finally {
+    c1.close();
+    c2.close();
+    c3.close();
+    await app.close();
+  }
+});
+
+test('Draw & Guess syncs strokes, redacts secret words, and completes rounds over WebSockets', async () => {
+  const app = createAppServer({
+    port: 0,
+    countdownMs: 60,
+    dgChooseMs: 5000,
+    dgRoundEndMs: 40,
+    dgTickIntervalMs: 1000,
+  });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  const wsUrl = `ws://127.0.0.1:${app.server.address().port}`;
+  const c1 = createWsHelper(wsUrl);
+  const c2 = createWsHelper(wsUrl);
+  const c3 = createWsHelper(wsUrl);
+  try {
+    await Promise.all([c1.ready, c2.ready, c3.ready]);
+    c1.send({ type: 'create_room', gameType: 'drawguess', nickname: '画师' });
+    const w1 = await c1.waitFor((m) => m.type === 'welcome');
+    assert.equal(w1.room.gameType, 'drawguess');
+    const code = w1.room.code;
+
+    c2.send({ type: 'join_room', roomCode: code, nickname: '猜手A' });
+    await c2.waitFor((m) => m.type === 'welcome');
+    c3.send({ type: 'join_room', roomCode: code, nickname: '猜手B' });
+    await c3.waitFor((m) => m.type === 'welcome');
+
+    c2.send({ type: 'toggle_ready' });
+    c3.send({ type: 'toggle_ready' });
+    await c1.waitFor((m) => m.type === 'room_update' && m.room.players.every((p) => p.ready));
+
+    c1.send({ type: 'start_game' });
+    const [s1, s2, s3] = await Promise.all([
+      c1.waitFor((m) => m.type === 'dg_start'),
+      c2.waitFor((m) => m.type === 'dg_start'),
+      c3.waitFor((m) => m.type === 'dg_start'),
+    ]);
+
+    assert.equal(s1.state.choices.length, 3);
+    assert.equal(s2.state.choices, null);
+    assert.equal(s3.state.choices, null);
+
+    const secret = s1.state.choices[0].word;
+    c1.send({ type: 'dg_choose_word', word: secret });
+
+    const [d1, d2] = await Promise.all([
+      c1.waitFor((m) => m.type === 'dg_state' && m.state.phase === 'drawing'),
+      c2.waitFor((m) => m.type === 'dg_state' && m.state.phase === 'drawing'),
+    ]);
+    assert.equal(d1.state.secretWord, secret);
+    assert.equal(d2.state.secretWord, null);
+
+    // Drawer broadcasts stroke to guessers
+    c1.send({ type: 'dg_stroke_start', id: 'ws_s1', color: '#FF5A5F', size: 10, x: 0.3, y: 0.4 });
+    const strokeEvt = await c2.waitFor((m) => m.type === 'dg_stroke_event' && m.action === 'start');
+    assert.equal(strokeEvt.stroke.color, '#FF5A5F');
+
+    // c2 guesses wrong -> shared feed
+    c2.send({ type: 'dg_guess', text: '肯定不是这个东西' });
+    const wrongFeed = await c3.waitFor((m) => m.type === 'dg_feed_event' && m.entry.kind === 'guess');
+    assert.equal(wrongFeed.entry.text, '肯定不是这个东西');
+
+    // c2 guesses exact -> correct feed hides secret word
+    c2.send({ type: 'dg_guess', text: secret });
+    const okFeed = await c3.waitFor((m) => m.type === 'dg_feed_event' && m.entry.kind === 'correct');
+    assert.equal(okFeed.entry.text.includes(secret), false);
+
+    // c3 also guesses -> round ends with reveal
+    c3.send({ type: 'dg_guess', text: secret });
+    const endState = await c3.waitFor((m) => m.type === 'dg_state' && m.state.phase === 'round_end');
+    assert.equal(endState.state.secretWord, secret);
+    assert.equal(endState.state.endReason, 'all_guessed');
   } finally {
     c1.close();
     c2.close();

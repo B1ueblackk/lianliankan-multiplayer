@@ -141,4 +141,14 @@ export class SoundFX {
     this._tone(330, { duration: 0.12, type: 'triangle', gain: 0.07, endFreq: 260 });
     this._tone(240, { duration: 0.22, type: 'sawtooth', gain: 0.045, delay: 0.11, endFreq: 180 });
   }
+
+  wordPick() {
+    this._tone(587.33, { duration: 0.07, type: 'triangle', gain: 0.07 });
+    this._tone(880, { duration: 0.12, type: 'triangle', gain: 0.07, delay: 0.05 });
+  }
+
+  closeGuess() {
+    this._tone(660, { duration: 0.08, type: 'sine', gain: 0.06, endFreq: 780 });
+    this._tone(780, { duration: 0.08, type: 'sine', gain: 0.05, delay: 0.09, endFreq: 660 });
+  }
 }

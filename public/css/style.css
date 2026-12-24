@@ -2750,3 +2750,358 @@ input {
     font-size: 10px;
   }
 }
+
+/* ==================== Draw & Guess + 2x2 Hub Grid ==================== */
+.arcade-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.tag-amber {
+  background: #f59e0b;
+}
+
+.view-drawguess {
+  padding: 6px 8px 14px;
+  gap: 8px;
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  min-height: 100dvh;
+}
+
+.dg-word-pill {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #9a3412;
+  font-size: 13px;
+}
+
+.dg-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.dg-players-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dg-player-chip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-left: 5px solid var(--player-color, var(--primary));
+  border-radius: 12px;
+  padding: 5px 10px 5px 8px;
+  min-width: 106px;
+}
+
+.dg-player-chip.is-drawer {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.dg-player-chip.is-guessed {
+  border-color: #10b981;
+  background: #ecfdf5;
+}
+
+.dg-chip-avatar {
+  font-size: 20px;
+}
+
+.dg-chip-name {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dg-chip-score {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.dg-canvas-shell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dg-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 56dvh;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #e2e8f0;
+  background: #fff;
+}
+
+.dg-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  background: #fff;
+}
+
+.dg-canvas.can-draw {
+  cursor: crosshair;
+}
+
+.dg-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 251, 245, 0.88);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 6;
+}
+
+.dg-overlay-box {
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: 20px;
+  padding: 18px 16px;
+  width: min(100%, 440px);
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+
+.dg-ov-title {
+  font-size: 17px;
+  font-weight: 900;
+  margin-bottom: 10px;
+}
+
+.dg-ov-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.dg-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.dg-choice-btn {
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  border-radius: 14px;
+  padding: 12px 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  transition: transform 0.1s, border-color 0.15s, background-color 0.15s;
+}
+
+.dg-choice-btn:hover,
+.dg-choice-btn:active {
+  border-color: var(--primary);
+  background: #fff0f0;
+  transform: translateY(-2px);
+}
+
+.dg-choice-btn strong {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.dg-choice-btn span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.dg-round-gains {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.dg-round-gain {
+  background: #dcfce7;
+  color: #166534;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Drawer Toolbar */
+.dg-drawer-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dg-colors-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dg-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 0 1.5px #cbd5e1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.dg-swatch.active {
+  box-shadow: 0 0 0 3px var(--primary);
+  transform: scale(1.12);
+}
+
+.dg-tool-btn {
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  border-radius: 10px;
+  padding: 3px 9px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.dg-tool-btn.active {
+  border-color: var(--primary);
+  background: #fff0f0;
+}
+
+.dg-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dg-sizes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dg-size-btn {
+  width: 34px;
+  height: 30px;
+  border-radius: 9px;
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dg-size-btn span {
+  display: block;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.dg-size-btn.active {
+  border-color: var(--secondary);
+  background: #eef6ff;
+}
+
+.dg-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* Feed + Guess input */
+.dg-feed-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dg-feed-list {
+  height: 112px;
+  overflow-y: auto;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dg-feed-item {
+  font-size: 13px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.dg-feed-item.ok {
+  color: #047857;
+  font-weight: 800;
+  background: #ecfdf5;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.dg-feed-item.sys {
+  color: var(--ink-muted);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.dg-guess-form {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .arcade-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .dg-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .dg-feed-list {
+    height: 92px;
+  }
+}

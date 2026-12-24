@@ -9,6 +9,7 @@ import {
   findPath,
   shuffleBoard,
 } from './gameEngine.js';
+import { createDrawGuessController } from './games/drawGuess.js';
 import { createHalliGalliController } from './games/halliGalli.js';
 import { createStuckOnMeController, SOM_DECKS } from './games/stuckOnMe.js';
 
@@ -27,6 +28,7 @@ export const GAME_META = {
   lianliankan: { key: 'lianliankan', name: '极速连连看', icon: '🔗', minPlayers: 1 },
   halligalli: { key: 'halligalli', name: '德国心脏病', icon: '🔔', minPlayers: 2 },
   stuckonme: { key: 'stuckonme', name: '猜猜我是谁', icon: '🃏', minPlayers: 2 },
+  drawguess: { key: 'drawguess', name: '你画我猜', icon: '🎨', minPlayers: 2 },
 };
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -37,6 +39,9 @@ const VALID_TIME_LIMITS = new Set([0, 90, 150, 240]);
 const VALID_HG_DECK_SIZES = new Set(['standard', 'double']);
 const VALID_HG_FLIP_MODES = new Set(['auto5', 'auto3', 'manual']);
 const VALID_SOM_DECKS = new Set([...Object.keys(SOM_DECKS), 'custom']);
+const VALID_DG_CATEGORIES = new Set(['mixed', 'animals', 'daily', 'actions', 'custom']);
+const VALID_DG_DRAW_TIMES = new Set([60, 75, 90]);
+const VALID_DG_ROUNDS = new Set([1, 2]);
 const FINISH_BONUSES = [300, 200, 100];
 const ALLOWED_REACTIONS = new Map([
   ['🔥', '太快了'],
@@ -53,6 +58,9 @@ function defaultSettingsFor(gameType) {
   }
   if (gameType === 'stuckonme') {
     return { deck: 'animals', customWords: '' };
+  }
+  if (gameType === 'drawguess') {
+    return { category: 'mixed', drawTime: 75, roundsPerPlayer: 1, customWords: '' };
   }
   return {
     mode: 'shared',
@@ -117,6 +125,7 @@ export function createRoomManager(options = {}) {
     }
     halliGalli.cleanup(room);
     stuckOnMe.cleanup(room);
+    drawGuess.cleanup(room);
   }
 
   function clearPlayerGraceTimer(player) {
@@ -170,6 +179,14 @@ export function createRoomManager(options = {}) {
 
   const stuckOnMe = createStuckOnMeController({
     finishRoomGame,
+  });
+
+  const drawGuess = createDrawGuessController({
+    broadcast,
+    finishRoomGame,
+    chooseMs: options.dgChooseMs ?? 12000,
+    roundEndMs: options.dgRoundEndMs ?? 4000,
+    tickIntervalMs: options.dgTickIntervalMs ?? 1000,
   });
 
   function serializePlayer(player, room) {
@@ -317,12 +334,15 @@ export function createRoomManager(options = {}) {
       halliGalli.handlePlayerRemoved(room, playerId);
     } else if (room.gameType === 'stuckonme') {
       stuckOnMe.handlePlayerRemoved(room, playerId);
+    } else if (room.gameType === 'drawguess') {
+      drawGuess.handlePlayerRemoved(room, playerId);
     }
   }
 
   function computeRankings(room) {
     if (room.gameType === 'halligalli') return halliGalli.computeRankings(room);
     if (room.gameType === 'stuckonme') return stuckOnMe.computeRankings(room);
+    if (room.gameType === 'drawguess') return drawGuess.computeRankings(room);
 
     const list = room.players.map((p) => serializePlayer(p, room));
     if (room.settings.mode === 'race') {
@@ -410,6 +430,7 @@ export function createRoomManager(options = {}) {
       lastChatAt: 0,
       hg: null,
       som: null,
+      dg: null,
     };
 
     const room = {
@@ -433,6 +454,7 @@ export function createRoomManager(options = {}) {
       nextFinishRank: 1,
       hg: null,
       som: null,
+      dg: null,
     };
 
     rooms.set(code, room);
@@ -497,6 +519,7 @@ export function createRoomManager(options = {}) {
       lastChatAt: 0,
       hg: null,
       som: null,
+      dg: null,
     };
 
     room.players.push(player);
@@ -562,6 +585,8 @@ export function createRoomManager(options = {}) {
       welcomePayload.hgState = halliGalli.serializeState(room);
     } else if (isActive && room.gameType === 'stuckonme') {
       welcomePayload.somState = stuckOnMe.serializeForPlayer(room, player.id);
+    } else if (isActive && room.gameType === 'drawguess') {
+      welcomePayload.dgState = drawGuess.serializeForPlayer(room, player.id);
     }
 
     ws.send(welcomePayload);
@@ -574,6 +599,15 @@ export function createRoomManager(options = {}) {
           p.ws.send({
             type: 'som_state',
             state: stuckOnMe.serializeForPlayer(room, p.id),
+          });
+        }
+      }
+    } else if (isActive && room.gameType === 'drawguess') {
+      for (const p of room.players) {
+        if (p.connected && p.ws) {
+          p.ws.send({
+            type: 'dg_state',
+            state: drawGuess.serializeForPlayer(room, p.id),
           });
         }
       }
@@ -662,6 +696,33 @@ export function createRoomManager(options = {}) {
       if (patch.customWords !== undefined) {
         room.settings.customWords = String(patch.customWords ?? '').slice(0, 800);
       }
+    } else if (room.gameType === 'drawguess') {
+      if (patch.category !== undefined) {
+        if (!VALID_DG_CATEGORIES.has(patch.category)) {
+          sendError(ws, 'INVALID_SETTING', '无效的词库分类');
+          return;
+        }
+        room.settings.category = patch.category;
+      }
+      if (patch.drawTime !== undefined) {
+        const t = Number(patch.drawTime);
+        if (!VALID_DG_DRAW_TIMES.has(t)) {
+          sendError(ws, 'INVALID_SETTING', '无效的作画时间');
+          return;
+        }
+        room.settings.drawTime = t;
+      }
+      if (patch.roundsPerPlayer !== undefined) {
+        const r = Number(patch.roundsPerPlayer);
+        if (!VALID_DG_ROUNDS.has(r)) {
+          sendError(ws, 'INVALID_SETTING', '无效的轮次设置');
+          return;
+        }
+        room.settings.roundsPerPlayer = r;
+      }
+      if (patch.customWords !== undefined) {
+        room.settings.customWords = String(patch.customWords ?? '').slice(0, 1000);
+      }
     }
 
     broadcastRoomUpdate(room);
@@ -716,6 +777,14 @@ export function createRoomManager(options = {}) {
 
     if (room.gameType === 'stuckonme') {
       const result = stuckOnMe.startGame(room);
+      if (!result.ok) {
+        sendError(ws, result.code || 'INVALID_DECK', result.message);
+      }
+      return;
+    }
+
+    if (room.gameType === 'drawguess') {
+      const result = drawGuess.startGame(room);
       if (!result.ok) {
         sendError(ws, result.code || 'INVALID_DECK', result.message);
       }
@@ -1051,6 +1120,7 @@ export function createRoomManager(options = {}) {
     room.sprintMode = false;
     room.hg = null;
     room.som = null;
+    room.dg = null;
 
     for (const p of room.players) {
       p.ready = p.id === room.hostId;
@@ -1066,6 +1136,7 @@ export function createRoomManager(options = {}) {
       p.board = null;
       halliGalli.resetPlayer(p);
       stuckOnMe.resetPlayer(p);
+      drawGuess.resetPlayer(p);
     }
 
     broadcastRoomUpdate(room);
@@ -1208,6 +1279,42 @@ export function createRoomManager(options = {}) {
       case 'som_end_early': {
         const s = getSession(ws);
         if (s && s.room.gameType === 'stuckonme') stuckOnMe.endEarly(s.room, s.player);
+        break;
+      }
+      // Draw & Guess
+      case 'dg_choose_word': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'drawguess') drawGuess.chooseWord(s.room, s.player, msg.word);
+        break;
+      }
+      case 'dg_stroke_start': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'drawguess') drawGuess.strokeStart(s.room, s.player, msg);
+        break;
+      }
+      case 'dg_stroke_move': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'drawguess') drawGuess.strokeMove(s.room, s.player, msg);
+        break;
+      }
+      case 'dg_stroke_end': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'drawguess') drawGuess.strokeEnd(s.room, s.player, msg);
+        break;
+      }
+      case 'dg_undo': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'drawguess') drawGuess.undoStroke(s.room, s.player);
+        break;
+      }
+      case 'dg_clear': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'drawguess') drawGuess.clearCanvas(s.room, s.player);
+        break;
+      }
+      case 'dg_guess': {
+        const s = getSession(ws);
+        if (s && s.room.gameType === 'drawguess') drawGuess.submitGuess(s.room, s.player, msg.text);
         break;
       }
       // Common

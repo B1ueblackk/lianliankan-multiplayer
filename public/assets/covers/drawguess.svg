@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="dgbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF5D6"/>
+      <stop offset="55%" stop-color="#FFE8F0"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#dgbg)"/>
+  <circle cx="84" cy="296" r="78" fill="#FDE68A" opacity="0.45"/>
+  <circle cx="566" cy="70" r="82" fill="#BAE6FD" opacity="0.5"/>
+  <!-- Sketchbook canvas shadow + frame -->
+  <rect x="134" y="54" width="374" height="252" rx="22" transform="rotate(-2 321 180)" fill="#CBD5E1" opacity="0.45"/>
+  <rect x="128" y="46" width="374" height="252" rx="22" transform="rotate(-2 315 172)" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="5"/>
+  <!-- Cute drawn cat doodle inside canvas -->
+  <g transform="translate(290, 178) rotate(-2)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-56 -38 L-64 -92 L-22 -64 Q0 -72 22 -64 L64 -92 L56 -38 Q78 24 0 56 Q-78 24 -56 -38 Z" fill="#FFF7ED" stroke="#334155" stroke-width="6"/>
+    <circle cx="-24" cy="-14" r="7" fill="#334155" stroke="none"/>
+    <circle cx="24" cy="-14" r="7" fill="#334155" stroke="none"/>
+    <ellipse cx="-42" cy="4" rx="11" ry="6" fill="#FDA4AF" stroke="none" opacity="0.8"/>
+    <ellipse cx="42" cy="4" rx="11" ry="6" fill="#FDA4AF" stroke="none" opacity="0.8"/>
+    <path d="M-12 10 Q0 22 12 10" stroke="#334155" stroke-width="5"/>
+    <path d="M-86 -2 H-54 M-84 14 H-54 M54 -2 H86 M54 14 H84" stroke="#64748B" stroke-width="4.5"/>
+  </g>
+  <!-- Thought / guess bubble -->
+  <g transform="translate(462, 102)">
+    <ellipse cx="0" cy="0" rx="52" ry="34" fill="#FFFFFF" stroke="#3B82F6" stroke-width="5"/>
+    <circle cx="-40" cy="34" r="9" fill="#FFFFFF" stroke="#3B82F6" stroke-width="4"/>
+    <text x="0" y="13" font-size="38" font-weight="900" fill="#3B82F6" text-anchor="middle">?</text>
+  </g>
+  <!-- Artist palette -->
+  <g transform="translate(128, 258) rotate(-14)">
+    <ellipse cx="0" cy="0" rx="68" ry="48" fill="#FDE68A" stroke="#92400E" stroke-width="5"/>
+    <circle cx="-30" cy="-14" r="10" fill="#EF4444"/>
+    <circle cx="-2" cy="-24" r="10" fill="#3B82F6"/>
+    <circle cx="28" cy="-16" r="10" fill="#10B981"/>
+    <circle cx="38" cy="12" r="10" fill="#A855F7"/>
+    <circle cx="-22" cy="18" r="11" fill="#FFF5D6" stroke="#92400E" stroke-width="3.5"/>
+  </g>
+  <!-- Paintbrush -->
+  <g transform="translate(486, 252) rotate(-42)">
+    <rect x="-10" y="-92" width="20" height="122" rx="10" fill="#F97316" stroke="#7C2D12" stroke-width="4"/>
+    <rect x="-12" y="24" width="24" height="22" rx="4" fill="#CBD5E1" stroke="#475569" stroke-width="4"/>
+    <path d="M-12 46 Q0 92 12 46 Z" fill="#EC4899" stroke="#831843" stroke-width="4"/>
+  </g>
+  
+  <path d="M 96 84 L 99.92 94.08 L 110 98 L 99.92 101.92 L 96 112 L 92.08 101.92 L 82 98 L 92.08 94.08 Z" fill="#F59E0B"/>
+  
+  <path d="M 548 186 L 551.36 194.64 L 560 198 L 551.36 201.36 L 548 210 L 544.64 201.36 L 536 198 L 544.64 194.64 Z" fill="#FF5A5F"/>
+  
+  <path d="M 216 29 L 219.08 36.92 L 227 40 L 219.08 43.08 L 216 51 L 212.92 43.08 L 205 40 L 212.92 36.92 Z" fill="#3B82F6"/>
+</svg>

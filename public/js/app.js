@@ -1,7 +1,8 @@
-import { BoardRenderer } from './boardRenderer.js?v=3';
-import { HalliGalliUI } from './games/halliGalliUI.js?v=3';
-import { StuckOnMeUI } from './games/stuckOnMeUI.js?v=3';
-import { SoundFX } from './sound.js?v=3';
+import { BoardRenderer } from './boardRenderer.js?v=4';
+import { DrawGuessUI } from './games/drawGuessUI.js?v=4';
+import { HalliGalliUI } from './games/halliGalliUI.js?v=4';
+import { StuckOnMeUI } from './games/stuckOnMeUI.js?v=4';
+import { SoundFX } from './sound.js?v=4';
 
 const REACTIONS = [
   { emoji: '🔥', label: '太快了' },
@@ -40,6 +41,7 @@ const state = {
   pendingAction: null,
   chatLog: [],
   customWordsTimer: null,
+  dgCustomWordsTimer: null,
 };
 
 const els = {
@@ -49,6 +51,7 @@ const els = {
   viewGame: document.getElementById('view-game'),
   viewHalliGalli: document.getElementById('view-halligalli'),
   viewStuckOnMe: document.getElementById('view-stuckonme'),
+  viewDrawGuess: document.getElementById('view-drawguess'),
   inputNickname: document.getElementById('input-nickname'),
   avatarPicker: document.getElementById('avatar-picker'),
   formJoinRoom: document.getElementById('form-join-room'),
@@ -66,8 +69,11 @@ const els = {
   settingsLlk: document.getElementById('settings-lianliankan'),
   settingsHg: document.getElementById('settings-halligalli'),
   settingsSom: document.getElementById('settings-stuckonme'),
+  settingsDg: document.getElementById('settings-drawguess'),
   somCustomWrap: document.getElementById('som-custom-words-wrap'),
   inputCustomWords: document.getElementById('input-custom-words'),
+  dgCustomWrap: document.getElementById('dg-custom-words-wrap'),
+  inputDgCustomWords: document.getElementById('input-dg-custom-words'),
   btnReady: document.getElementById('btn-ready'),
   btnStartGame: document.getElementById('btn-start-game'),
   lobbyWaitTip: document.getElementById('lobby-wait-tip'),
@@ -147,6 +153,7 @@ function setActiveView(viewName) {
   els.viewGame.classList.toggle('active', viewName === 'lianliankan');
   els.viewHalliGalli.classList.toggle('active', viewName === 'halligalli');
   els.viewStuckOnMe.classList.toggle('active', viewName === 'stuckonme');
+  els.viewDrawGuess.classList.toggle('active', viewName === 'drawguess');
 }
 
 function updateSoundButtons() {
@@ -155,6 +162,7 @@ function updateSoundButtons() {
   els.btnSoundGame.textContent = icon;
   halliGalliUI.updateSoundIcon(icon);
   stuckOnMeUI.updateSoundIcon(icon);
+  drawGuessUI.updateSoundIcon(icon);
 }
 
 function toggleSound() {
@@ -197,6 +205,15 @@ const halliGalliUI = new HalliGalliUI({
 
 const stuckOnMeUI = new StuckOnMeUI({
   rootEl: els.viewStuckOnMe,
+  send,
+  sound,
+  showToast,
+  onLeave: leaveWithConfirm,
+  onToggleSound: toggleSound,
+});
+
+const drawGuessUI = new DrawGuessUI({
+  rootEl: els.viewDrawGuess,
   send,
   sound,
   showToast,
@@ -360,6 +377,9 @@ function handleServerMessage(msg) {
         } else if (gType === 'stuckonme') {
           setActiveView('stuckonme');
           if (msg.somState) stuckOnMeUI.renderState(msg.somState, state.playerId, isHost());
+        } else if (gType === 'drawguess') {
+          setActiveView('drawguess');
+          if (msg.dgState) drawGuessUI.renderState(msg.dgState, state.playerId, msg.room.code);
         }
       } else if (msg.room.status === 'finished') {
         setActiveView(msg.room.gameType || 'lianliankan');
@@ -483,7 +503,21 @@ function handleServerMessage(msg) {
         if (msg.combo >= 2) {
           els.hudCombo.textContent = `连击 ×${msg.combo}`;
           els.hudCombo.classList.remove('hidden');
-        } else {
+        } else if (gType === 'drawguess') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.score}</strong></td>
+          <td>${p.guessedCount}</td>
+          <td>${p.drawnCorrectCount}</td>
+        </tr>`,
+      )
+      .join('');
+  } else {
           els.hudCombo.classList.add('hidden');
         }
       }
@@ -585,6 +619,33 @@ function handleServerMessage(msg) {
       stuckOnMeUI.handleGuessResult(msg);
       break;
 
+    // ===== Draw & Guess =====
+    case 'dg_start':
+      els.resultModal.classList.add('hidden');
+      setActiveView('drawguess');
+      drawGuessUI.renderState(msg.state, state.playerId, state.room?.code);
+      break;
+
+    case 'dg_state':
+      drawGuessUI.renderState(msg.state, state.playerId, state.room?.code);
+      break;
+
+    case 'dg_timer':
+      drawGuessUI.syncTimer(msg.remainingMs);
+      break;
+
+    case 'dg_stroke_event':
+      drawGuessUI.handleStrokeEvent(msg);
+      break;
+
+    case 'dg_feed_event':
+      drawGuessUI.handleFeedEvent(msg.entry);
+      break;
+
+    case 'dg_close_hint':
+      drawGuessUI.handleCloseHint(msg.text);
+      break;
+
     // ===== Shared Game Over / Social =====
     case 'game_over':
       stopAllGameTimers();
@@ -674,6 +735,7 @@ function stopAllGameTimers() {
   clearInterval(state.timerInterval);
   state.timerInterval = null;
   halliGalliUI.stop();
+  drawGuessUI.stop();
 }
 
 function updateTimerDisplay() {
@@ -762,7 +824,21 @@ function renderLobby() {
           <div class="slot-badges">${badges.join('')}</div>
         </div>
       `);
-    } else {
+    } else if (gType === 'drawguess') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.score}</strong></td>
+          <td>${p.guessedCount}</td>
+          <td>${p.drawnCorrectCount}</td>
+        </tr>`,
+      )
+      .join('');
+  } else {
       slotsHtml.push(`
         <div class="slot-card slot-empty">
           <div style="font-size:22px;opacity:0.4">＋</div>
@@ -779,13 +855,16 @@ function renderLobby() {
   els.settingsLlk.classList.toggle('hidden', gType !== 'lianliankan');
   els.settingsHg.classList.toggle('hidden', gType !== 'halligalli');
   els.settingsSom.classList.toggle('hidden', gType !== 'stuckonme');
+  els.settingsDg.classList.toggle('hidden', gType !== 'drawguess');
 
   const segKeys =
     gType === 'halligalli'
       ? ['deckSize', 'flipMode']
       : gType === 'stuckonme'
         ? ['deck']
-        : ['mode', 'boardSize', 'theme', 'timeLimit'];
+        : gType === 'drawguess'
+          ? ['category', 'drawTime', 'roundsPerPlayer']
+          : ['mode', 'boardSize', 'theme', 'timeLimit'];
 
   segKeys.forEach((key) => {
     const container = document.getElementById(`setting-${key}`);
@@ -803,6 +882,12 @@ function renderLobby() {
       els.inputCustomWords.value = room.settings.customWords || '';
     }
     els.inputCustomWords.disabled = !amHost;
+  } else if (gType === 'drawguess') {
+    els.dgCustomWrap.classList.toggle('hidden', room.settings.category !== 'custom');
+    if (document.activeElement !== els.inputDgCustomWords) {
+      els.inputDgCustomWords.value = room.settings.customWords || '';
+    }
+    els.inputDgCustomWords.disabled = !amHost;
   }
 
   // CTA buttons
@@ -820,9 +905,37 @@ function renderLobby() {
       els.lobbyWaitTip.textContent = '还有好友未点击「准备」';
     } else if (connected.length === 1) {
       els.lobbyWaitTip.textContent = '可单人开练，也可复制链接叫上最多 5 位朋友！';
-    } else {
+    } else if (gType === 'drawguess') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.score}</strong></td>
+          <td>${p.guessedCount}</td>
+          <td>${p.drawnCorrectCount}</td>
+        </tr>`,
+      )
+      .join('');
+  } else {
       els.lobbyWaitTip.textContent = '所有玩家已准备，随时开局！';
     }
+  } else if (gType === 'drawguess') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.score}</strong></td>
+          <td>${p.guessedCount}</td>
+          <td>${p.drawnCorrectCount}</td>
+        </tr>`,
+      )
+      .join('');
   } else {
     els.btnStartGame.classList.add('hidden');
     els.btnReady.classList.remove('hidden');
@@ -851,6 +964,20 @@ function updateGameHud() {
     els.btnShuffle.classList.remove('hidden');
     els.shuffleCount.textContent = String(state.shufflesLeft);
     els.btnShuffle.disabled = state.shufflesLeft <= 0 || state.myFinished || room.status !== 'playing';
+  } else if (gType === 'drawguess') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.score}</strong></td>
+          <td>${p.guessedCount}</td>
+          <td>${p.drawnCorrectCount}</td>
+        </tr>`,
+      )
+      .join('');
   } else {
     els.btnShuffle.classList.add('hidden');
   }
@@ -871,6 +998,20 @@ function renderScoreboard() {
       if (b.pairsCleared !== a.pairsCleared) return b.pairsCleared - a.pairsCleared;
       return b.score - a.score;
     });
+  } else if (gType === 'drawguess') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.score}</strong></td>
+          <td>${p.guessedCount}</td>
+          <td>${p.drawnCorrectCount}</td>
+        </tr>`,
+      )
+      .join('');
   } else {
     sorted.sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
@@ -923,6 +1064,7 @@ function showResultModal(data) {
     last_standing: '决出最后赢家！',
     all_solved: '本轮猜牌已全部完成！',
     revealed: '房主已提前揭晓全部头牌！',
+    completed: '所有轮次作画已全部完成！',
   };
   els.resultReason.textContent = reasonMap[data.reason] || '本局比赛已结束';
 
@@ -975,6 +1117,20 @@ function showResultModal(data) {
           <td><strong>${escapeHtml(p.secretCard?.name || '-')}</strong></td>
           <td>${p.wrongGuesses}</td>
           <td>${p.solved ? `第 ${p.solveRank} 名猜中` : '揭晓'}</td>
+        </tr>`,
+      )
+      .join('');
+  } else if (gType === 'drawguess') {
+    els.resultTableHead.innerHTML = '<tr><th>名次</th><th>玩家</th><th>总分</th><th>猜中次数</th><th>画作被猜中</th></tr>';
+    els.resultTableBody.innerHTML = rankings
+      .map(
+        (p) => `
+        <tr class="${p.id === state.playerId ? 'is-self' : ''}">
+          <td><strong>#${p.rank}</strong></td>
+          <td><span class="color-dot" style="background:${p.color}"></span>${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</td>
+          <td><strong>${p.score}</strong></td>
+          <td>${p.guessedCount}</td>
+          <td>${p.drawnCorrectCount}</td>
         </tr>`,
       )
       .join('');
@@ -1136,13 +1292,16 @@ function bindEvents() {
     }
   });
 
-  // Segmented settings for all 3 games
-  ['mode', 'boardSize', 'theme', 'timeLimit', 'deckSize', 'flipMode', 'deck'].forEach((key) => {
+  // Segmented settings for all 4 games
+  ['mode', 'boardSize', 'theme', 'timeLimit', 'deckSize', 'flipMode', 'deck', 'category', 'drawTime', 'roundsPerPlayer'].forEach((key) => {
     const container = document.getElementById(`setting-${key}`);
     container?.addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
       if (!btn || !isHost()) return;
-      const val = key === 'timeLimit' ? Number(btn.dataset.value) : btn.dataset.value;
+      const val =
+        key === 'timeLimit' || key === 'drawTime' || key === 'roundsPerPlayer'
+          ? Number(btn.dataset.value)
+          : btn.dataset.value;
       send({ type: 'update_settings', settings: { [key]: val } });
     });
   });
@@ -1159,6 +1318,17 @@ function bindEvents() {
     }, 280);
   });
 
+  els.inputDgCustomWords.addEventListener('input', () => {
+    if (!isHost()) return;
+    clearTimeout(state.dgCustomWordsTimer);
+    state.dgCustomWordsTimer = setTimeout(() => {
+      send({
+        type: 'update_settings',
+        settings: { customWords: els.inputDgCustomWords.value },
+      });
+    }, 280);
+  });
+
   els.btnReady.addEventListener('click', () => {
     sound.unlock();
     send({ type: 'toggle_ready' });
@@ -1170,6 +1340,11 @@ function bindEvents() {
       send({
         type: 'update_settings',
         settings: { customWords: els.inputCustomWords.value },
+      });
+    } else if (state.room?.gameType === 'drawguess' && state.room.settings.category === 'custom') {
+      send({
+        type: 'update_settings',
+        settings: { customWords: els.inputDgCustomWords.value },
       });
     }
     send({ type: 'start_game' });

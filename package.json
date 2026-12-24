@@ -1,0 +1,13 @@
+{
+  "name": "lianliankan-multiplayer",
+  "version": "1.0.0",
+  "description": "零依赖 1-6 人联机连连看网页游戏（支持同屏抢消 & 同图竞速）",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

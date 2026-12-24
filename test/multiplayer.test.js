@@ -1,0 +1,292 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { findAnyValidPair } from '../server/gameEngine.js';
+import { createAppServer } from '../server/index.js';
+
+function createWsHelper(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  const queue = [];
+  const waiters = [];
+
+  ws.addEventListener('message', (event) => {
+    const msg = JSON.parse(event.data);
+    for (let i = 0; i < waiters.length; i++) {
+      const w = waiters[i];
+      if (w.predicate(msg)) {
+        waiters.splice(i, 1);
+        clearTimeout(w.timer);
+        w.resolve(msg);
+        return;
+      }
+    }
+    queue.push(msg);
+  });
+
+  const openPromise = new Promise((resolve, reject) => {
+    ws.addEventListener('open', () => resolve(), { once: true });
+    ws.addEventListener('error', (err) => reject(err), { once: true });
+  });
+
+  function send(obj) {
+    ws.send(JSON.stringify(obj));
+  }
+
+  function waitFor(predicate, timeoutMs = 4000, label = 'message') {
+    for (let i = 0; i < queue.length; i++) {
+      if (predicate(queue[i])) {
+        const [found] = queue.splice(i, 1);
+        return Promise.resolve(found);
+      }
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const idx = waiters.indexOf(entry);
+        if (idx >= 0) waiters.splice(idx, 1);
+        reject(new Error(`Timed out waiting for ${label}`));
+      }, timeoutMs);
+      const entry = { predicate, resolve, reject, timer };
+      waiters.push(entry);
+    });
+  }
+
+  function close() {
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+      ws.close();
+    }
+  }
+
+  return { ws, ready: openPromise, send, waitFor, close };
+}
+
+async function startTestServer() {
+  const app = createAppServer({
+    port: 0,
+    countdownMs: 60,
+    sprintDurationMs: 400,
+    disconnectGraceMs: 250,
+    lobbyDisconnectGraceMs: 120,
+    tickIntervalMs: 100,
+  });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  const addr = app.server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  const wsUrl = `ws://127.0.0.1:${addr.port}`;
+  return { app, baseUrl, wsUrl };
+}
+
+test('HTTP server serves static assets, health endpoint, and blocks path traversal', async () => {
+  const { app, baseUrl } = await startTestServer();
+  try {
+    const htmlRes = await fetch(`${baseUrl}/`);
+    assert.equal(htmlRes.status, 200);
+    assert.match(htmlRes.headers.get('content-type') || '', /text\/html/);
+    const html = await htmlRes.text();
+    assert.match(html, /联机连连看/);
+
+    const cssRes = await fetch(`${baseUrl}/css/style.css`);
+    assert.equal(cssRes.status, 200);
+    assert.match(cssRes.headers.get('content-type') || '', /text\/css/);
+
+    const jsRes = await fetch(`${baseUrl}/js/app.js`);
+    assert.equal(jsRes.status, 200);
+    assert.match(jsRes.headers.get('content-type') || '', /javascript/);
+
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const health = await healthRes.json();
+    assert.equal(health.ok, true);
+    assert.equal(health.rooms, 0);
+
+    const traversal = await fetch(`${baseUrl}/%2e%2e/package.json`);
+    assert.ok(traversal.status === 403 || traversal.status === 404);
+  } finally {
+    await app.close();
+  }
+});
+
+test('supports up to 6 players, rejects 7th, and handles shared-board race condition atomically', async () => {
+  const { app, wsUrl } = await startTestServer();
+  const clients = [];
+  try {
+    for (let i = 0; i < 7; i++) {
+      const c = createWsHelper(wsUrl);
+      await c.ready;
+      clients.push(c);
+    }
+
+    const host = clients[0];
+    host.send({ type: 'create_room', nickname: '房主', avatar: '🦊' });
+    const hostWelcome = await host.waitFor((m) => m.type === 'welcome', 2000, 'host welcome');
+    const roomCode = hostWelcome.room.code;
+    assert.equal(roomCode.length, 4);
+
+    // Join 5 more friends (total 6)
+    for (let i = 1; i < 6; i++) {
+      clients[i].send({ type: 'join_room', roomCode, nickname: `好友${i}` });
+      const w = await clients[i].waitFor((m) => m.type === 'welcome', 2000, `p${i} welcome`);
+      assert.equal(w.room.players.length, i + 1);
+    }
+
+    // Verify unique colors across all 6 players
+    const latestUpdate = await host.waitFor(
+      (m) => m.type === 'room_update' && m.room.players.length === 6,
+      2000,
+      '6 players room_update',
+    );
+    const colors = new Set(latestUpdate.room.players.map((p) => p.color));
+    assert.equal(colors.size, 6);
+
+    // 7th player must be rejected with ROOM_FULL
+    clients[6].send({ type: 'join_room', roomCode, nickname: '多余玩家' });
+    const err = await clients[6].waitFor((m) => m.type === 'error', 2000, 'ROOM_FULL');
+    assert.equal(err.code, 'ROOM_FULL');
+
+    // Ready players 1..5
+    for (let i = 1; i < 6; i++) {
+      clients[i].send({ type: 'toggle_ready' });
+    }
+    await host.waitFor(
+      (m) => m.type === 'room_update' && m.room.players.every((p) => p.ready),
+      2000,
+      'all ready',
+    );
+
+    // Host starts game in shared mode
+    host.send({ type: 'start_game' });
+    const countdown = await host.waitFor((m) => m.type === 'game_countdown', 2000, 'countdown');
+    assert.equal(countdown.settings.mode, 'shared');
+    await Promise.all(
+      clients.slice(0, 6).map((c) => c.waitFor((m) => m.type === 'game_start', 2000, 'game_start')),
+    );
+
+    // Two players attempt the exact same valid pair simultaneously
+    const pair = findAnyValidPair(countdown.board);
+    assert.ok(pair);
+    clients[0].send({ type: 'attempt_match', r1: pair.r1, c1: pair.c1, r2: pair.r2, c2: pair.c2 });
+    clients[1].send({ type: 'attempt_match', r1: pair.r1, c1: pair.c1, r2: pair.r2, c2: pair.c2 });
+
+    // All 6 receive exactly one match_success
+    const success = await clients[5].waitFor((m) => m.type === 'match_success', 2000, 'match_success');
+    assert.equal(success.boardScope, 'shared');
+    assert.equal(success.scoreDelta, 100);
+
+    // The losing player receives match_rejected
+    const rejected = await clients[1].waitFor(
+      (m) => m.type === 'match_rejected',
+      2000,
+      'match_rejected',
+    );
+    assert.equal(rejected.r1, pair.r1);
+
+    // Request hint decrements hintsLeft
+    host.send({ type: 'request_hint' });
+    const hint = await host.waitFor((m) => m.type === 'hint_result', 2000, 'hint_result');
+    assert.ok(hint.pair);
+    assert.equal(hint.hintsLeft, 2);
+  } finally {
+    clients.forEach((c) => c.close());
+    await app.close();
+  }
+});
+
+test('race mode gives identical boards and independent clearing', async () => {
+  const { app, wsUrl } = await startTestServer();
+  const c1 = createWsHelper(wsUrl);
+  const c2 = createWsHelper(wsUrl);
+  try {
+    await Promise.all([c1.ready, c2.ready]);
+    c1.send({ type: 'create_room', nickname: '甲' });
+    const w1 = await c1.waitFor((m) => m.type === 'welcome');
+    const code = w1.room.code;
+
+    c1.send({
+      type: 'update_settings',
+      settings: { mode: 'race', boardSize: 'small' },
+    });
+    await c1.waitFor((m) => m.type === 'room_update' && m.room.settings.mode === 'race');
+
+    c2.send({ type: 'join_room', roomCode: code, nickname: '乙' });
+    await c2.waitFor((m) => m.type === 'welcome');
+    c2.send({ type: 'toggle_ready' });
+    await c1.waitFor((m) => m.type === 'room_update' && m.room.players.every((p) => p.ready));
+
+    c1.send({ type: 'start_game' });
+    const cd1 = await c1.waitFor((m) => m.type === 'game_countdown');
+    const cd2 = await c2.waitFor((m) => m.type === 'game_countdown');
+    assert.deepEqual(cd1.board, cd2.board);
+    assert.equal(cd1.rows, 6);
+    assert.equal(cd1.cols, 10);
+
+    await Promise.all([
+      c1.waitFor((m) => m.type === 'game_start'),
+      c2.waitFor((m) => m.type === 'game_start'),
+    ]);
+
+    const pair = findAnyValidPair(cd1.board);
+    assert.ok(pair);
+
+    // Player 1 clears a pair
+    c1.send({ type: 'attempt_match', r1: pair.r1, c1: pair.c1, r2: pair.r2, c2: pair.c2 });
+    const s1 = await c1.waitFor((m) => m.type === 'match_success');
+    assert.equal(s1.boardScope, 'self');
+
+    const prog = await c2.waitFor((m) => m.type === 'player_progress' && m.playerId === w1.playerId);
+    assert.equal(prog.pairsCleared, 1);
+
+    // Player 2 can STILL clear the exact same pair on their independent board
+    c2.send({ type: 'attempt_match', r1: pair.r1, c1: pair.c1, r2: pair.r2, c2: pair.c2 });
+    const s2 = await c2.waitFor((m) => m.type === 'match_success');
+    assert.equal(s2.boardScope, 'self');
+    assert.equal(s2.scoreDelta, 100);
+  } finally {
+    c1.close();
+    c2.close();
+    await app.close();
+  }
+});
+
+test('reconnect restores session and host migration works on leave', async () => {
+  const { app, wsUrl } = await startTestServer();
+  const c1 = createWsHelper(wsUrl);
+  const c2 = createWsHelper(wsUrl);
+  let c1Reconnected = null;
+  try {
+    await Promise.all([c1.ready, c2.ready]);
+    c1.send({ type: 'create_room', nickname: '老房主' });
+    const w1 = await c1.waitFor((m) => m.type === 'welcome');
+    const code = w1.room.code;
+
+    c2.send({ type: 'join_room', roomCode: code, nickname: '二号' });
+    const w2 = await c2.waitFor((m) => m.type === 'welcome');
+
+    // Disconnect host temporarily and reconnect with sessionToken
+    c1.close();
+    await c2.waitFor((m) => m.type === 'room_update' && m.room.players.some((p) => !p.connected));
+
+    c1Reconnected = createWsHelper(wsUrl);
+    await c1Reconnected.ready;
+    c1Reconnected.send({
+      type: 'reconnect',
+      roomCode: code,
+      sessionToken: w1.sessionToken,
+    });
+    const rec = await c1Reconnected.waitFor((m) => m.type === 'welcome');
+    assert.equal(rec.reconnected, true);
+    assert.equal(rec.playerId, w1.playerId);
+
+    // Host explicitly leaves -> host migrates to player 2
+    c1Reconnected.send({ type: 'leave_room' });
+    const migrated = await c2.waitFor(
+      (m) => m.type === 'room_update' && m.room.hostId === w2.playerId,
+      2000,
+      'host migration',
+    );
+    assert.equal(migrated.room.players.length, 1);
+    assert.equal(migrated.room.players[0].isHost, true);
+  } finally {
+    c1.close();
+    c2.close();
+    c1Reconnected?.close();
+    await app.close();
+  }
+});

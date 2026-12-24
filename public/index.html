@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>联机连连看 · 最多 6 人好友对战</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23FF5A5F'/><text x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-size='36'>🔗</text></svg>" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Home / Entry View -->
+  <main id="view-home" class="view view-home active">
+    <div class="home-shell">
+      <section class="hero-card">
+        <div class="brand-badge">🎉 支持 1–6 人实时联机</div>
+        <h1 class="hero-title">联机连连看</h1>
+        <p class="hero-subtitle">建房甩链接给朋友，开黑同屏抢消或同图竞速，看谁手速更快！</p>
+
+        <div class="form-group">
+          <label for="input-nickname" class="field-label">你的昵称</label>
+          <input
+            id="input-nickname"
+            type="text"
+            class="text-input"
+            maxlength="14"
+            placeholder="例如：闪电小狐狸"
+            autocomplete="nickname"
+          />
+        </div>
+
+        <div class="form-group">
+          <span class="field-label">选择头像</span>
+          <div id="avatar-picker" class="avatar-picker" role="radiogroup" aria-label="选择头像">
+            <button type="button" class="avatar-btn selected" data-avatar="🦊">🦊</button>
+            <button type="button" class="avatar-btn" data-avatar="🐼">🐼</button>
+            <button type="button" class="avatar-btn" data-avatar="🐸">🐸</button>
+            <button type="button" class="avatar-btn" data-avatar="🦄">🦄</button>
+            <button type="button" class="avatar-btn" data-avatar="🐱">🐱</button>
+            <button type="button" class="avatar-btn" data-avatar="🐶">🐶</button>
+          </div>
+        </div>
+
+        <div class="home-actions">
+          <button id="btn-create-room" type="button" class="btn btn-primary btn-lg">
+            ✨ 创建房间
+          </button>
+
+          <div class="divider-row"><span>或者输入房间号加入</span></div>
+
+          <form id="form-join-room" class="join-row">
+            <input
+              id="input-room-code"
+              type="text"
+              class="text-input room-code-input"
+              maxlength="4"
+              placeholder="房间号"
+              autocapitalize="characters"
+              autocomplete="off"
+            />
+            <button id="btn-join-room" type="submit" class="btn btn-secondary btn-lg">
+              加入房间
+            </button>
+          </form>
+        </div>
+
+        <p id="conn-status" class="conn-status">正在连接服务器…</p>
+      </section>
+
+      <aside class="rules-grid">
+        <div class="rule-card">
+          <div class="rule-icon">⚔️</div>
+          <h3>同屏抢消</h3>
+          <p>最多 6 人共享一张棋盘，先连先得，还能看到队友的选中框与专属光束。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-icon">🏁</div>
+          <h3>同图竞速</h3>
+          <p>相同棋盘种子各自开冲，首位清盘触发 15 秒冲刺倒计时，实时比拼进度。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-icon">🔗</div>
+          <h3>零门槛邀请</h3>
+          <p>一键复制带房间号的链接发给好友，手机与电脑打开浏览器即玩。</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Room Lobby View -->
+  <section id="view-lobby" class="view view-lobby">
+    <div class="lobby-shell">
+      <header class="lobby-header">
+        <div class="room-code-card">
+          <span class="room-code-label">房间号</span>
+          <strong id="lobby-room-code" class="room-code-value">----</strong>
+          <button id="btn-copy-invite" type="button" class="btn btn-accent btn-sm">
+            📋 复制邀请链接
+          </button>
+        </div>
+        <div class="lobby-header-actions">
+          <span id="lobby-seat-count" class="seat-pill">1 / 6 人</span>
+          <button id="btn-sound-lobby" type="button" class="btn btn-ghost btn-sm" title="切换音效">🔊</button>
+          <button id="btn-leave-lobby" type="button" class="btn btn-ghost btn-sm">退出房间</button>
+        </div>
+      </header>
+
+      <div class="lobby-grid">
+        <div class="lobby-main">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>房间座位</h2>
+              <span class="panel-hint">最多支持 6 位玩家同房对战</span>
+            </div>
+            <div id="lobby-slots" class="slots-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>快捷互动与聊天</h2>
+            </div>
+            <div id="lobby-reactions" class="reaction-bar"></div>
+            <div id="lobby-chat-list" class="chat-list"></div>
+            <form id="form-lobby-chat" class="chat-form">
+              <input id="input-lobby-chat" type="text" class="text-input" maxlength="80" placeholder="发一句消息招呼朋友…" />
+              <button type="submit" class="btn btn-secondary btn-sm">发送</button>
+            </form>
+          </div>
+        </div>
+
+        <aside class="lobby-side">
+          <div class="panel settings-panel">
+            <div class="panel-head">
+              <h2>对局设置</h2>
+              <span id="settings-role-hint" class="panel-hint">房主可调整</span>
+            </div>
+
+            <div class="setting-row">
+              <label class="setting-label">玩法模式</label>
+              <div id="setting-mode" class="segmented">
+                <button type="button" class="seg-btn" data-value="shared">⚔️ 同屏抢消</button>
+                <button type="button" class="seg-btn" data-value="race">🏁 同图竞速</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <label class="setting-label">棋盘大小</label>
+              <div id="setting-boardSize" class="segmented segmented-3">
+                <button type="button" class="seg-btn" data-value="small">极速<br /><small>6×10</small></button>
+                <button type="button" class="seg-btn" data-value="medium">标准<br /><small>8×12</small></button>
+                <button type="button" class="seg-btn" data-value="large">混战<br /><small>10×14</small></button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <label class="setting-label">图案主题</label>
+              <div id="setting-theme" class="segmented segmented-3">
+                <button type="button" class="seg-btn" data-value="fruits">🍎 水果</button>
+                <button type="button" class="seg-btn" data-value="animals">🦊 动物</button>
+                <button type="button" class="seg-btn" data-value="mahjong">💎 百宝</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <label class="setting-label">对局限时</label>
+              <div id="setting-timeLimit" class="segmented segmented-4">
+                <button type="button" class="seg-btn" data-value="90">90秒</button>
+                <button type="button" class="seg-btn" data-value="150">150秒</button>
+                <button type="button" class="seg-btn" data-value="240">240秒</button>
+                <button type="button" class="seg-btn" data-value="0">不限</button>
+              </div>
+            </div>
+
+            <div class="lobby-cta">
+              <button id="btn-ready" type="button" class="btn btn-secondary btn-lg hidden">准备</button>
+              <button id="btn-start-game" type="button" class="btn btn-primary btn-lg hidden">🚀 开始游戏</button>
+              <p id="lobby-wait-tip" class="wait-tip"></p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game Arena View -->
+  <section id="view-game" class="view view-game">
+    <header class="game-hud">
+      <div class="hud-left">
+        <span id="hud-mode-badge" class="mode-badge">⚔️ 同屏抢消</span>
+        <span id="hud-room-badge" class="room-mini">房间 ----</span>
+      </div>
+
+      <div class="hud-center">
+        <div id="hud-timer" class="hud-pill hud-timer">02:30</div>
+        <div class="hud-pill">
+          <span class="hud-pill-label">剩余</span>
+          <strong id="hud-remaining">48</strong>
+          <span class="hud-pill-label">对</span>
+        </div>
+        <div id="hud-combo" class="hud-pill hud-combo hidden">连击 ×2</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-hint" type="button" class="btn btn-accent btn-sm">
+          💡 提示 <span id="hint-count" class="count-badge">3</span>
+        </button>
+        <button id="btn-shuffle" type="button" class="btn btn-secondary btn-sm hidden">
+          🔀 重排 <span id="shuffle-count" class="count-badge">2</span>
+        </button>
+        <button id="btn-sound-game" type="button" class="btn btn-ghost btn-sm" title="切换音效">🔊</button>
+        <button id="btn-leave-game" type="button" class="btn btn-ghost btn-sm">退出</button>
+      </div>
+    </header>
+
+    <div class="arena-layout">
+      <div class="board-wrapper">
+        <div id="sprint-banner" class="sprint-banner hidden">⚡ 冲刺阶段！抓紧消除！</div>
+        <div id="finished-banner" class="finished-banner hidden">🎉 你已清盘！等待其他玩家冲刺…</div>
+
+        <div id="board-stage" class="board-stage">
+          <div id="board-grid" class="board-grid"></div>
+          <svg id="board-svg" class="board-svg" preserveAspectRatio="none"></svg>
+          <div id="board-fx" class="board-fx"></div>
+
+          <div id="countdown-overlay" class="countdown-overlay hidden">
+            <div id="countdown-number" class="countdown-number">3</div>
+            <div class="countdown-sub">准备开消！</div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="arena-sidebar">
+        <div class="panel scoreboard-panel">
+          <div class="panel-head">
+            <h2>实时排行</h2>
+            <span id="scoreboard-meta" class="panel-hint">1–6 人</span>
+          </div>
+          <div id="scoreboard-list" class="scoreboard-list"></div>
+        </div>
+
+        <div class="panel game-social-panel">
+          <div id="game-reactions" class="reaction-bar compact"></div>
+          <div id="game-chat-list" class="chat-list compact"></div>
+          <form id="form-game-chat" class="chat-form">
+            <input id="input-game-chat" type="text" class="text-input text-input-sm" maxlength="80" placeholder="发送互动消息…" />
+            <button type="submit" class="btn btn-secondary btn-sm">发</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Result Modal -->
+  <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card">
+      <div class="result-head">
+        <div class="result-badge">🏁 对局结束</div>
+        <h2 id="result-title">最终战绩</h2>
+        <p id="result-reason" class="result-sub"></p>
+      </div>
+
+      <div id="result-podium" class="podium-row"></div>
+
+      <div class="ranking-table-wrap">
+        <table class="ranking-table">
+          <thead>
+            <tr>
+              <th>名次</th>
+              <th>玩家</th>
+              <th>得分</th>
+              <th>消除对数</th>
+              <th>最高连击</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="result-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="result-actions">
+        <button id="btn-return-lobby" type="button" class="btn btn-primary btn-lg hidden">
+          🔁 返回房间再来一局
+        </button>
+        <p id="result-wait-hint" class="wait-tip hidden">等待房主返回房间…</p>
+        <button id="btn-result-leave" type="button" class="btn btn-ghost">离开房间</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
